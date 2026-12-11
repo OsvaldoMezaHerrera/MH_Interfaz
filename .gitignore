@@ -1,0 +1,30 @@
+# Archivos pesados y contenedores
+*.tar
+*.tar.gz
+*.zip
+
+# Secretos y variables de entorno
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+
+# Datos locales y bases de datos
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python y entornos virtuales
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# IDE y sistema
+.vscode/
+.idea/
+.DS_Store

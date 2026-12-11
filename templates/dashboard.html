@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Redes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; }
+        .status-online { color: #198754; font-weight: bold; }
+        .status-offline { color: #dc3545; font-weight: bold; }
+        .status-fantasma { color: #fd7e14; font-weight: bold; } 
+        .loading-text { font-style: italic; color: #6c757d; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Monitor OLT y MikroTik</h2>
+            <button class="btn btn-primary" onclick="cargarDatosPrincipales()">Refrescar Datos</button>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ONU ID</th>
+                                <th>Descripción OLT</th>
+                                <th>Estado OLT</th>
+                                <th>Potencia RX (ONU)</th>
+                                <th>Cliente PPPoE</th>
+                                <th>Uptime</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-redes">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">Cargando conexión con la red...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function crearIdSeguro(idOlt) {
+            return idOlt.replace(/[\/:]/g, '-');
+        }
+
+        async function cargarDatosPrincipales() {
+            const tbody = document.getElementById('tabla-redes');
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Actualizando estado general...</td></tr>';
+            
+            const respuesta = await fetch('/api/redes');
+            
+            if (respuesta.ok) {
+                const json = await respuesta.json();
+                const datos = json.datos;
+                tbody.innerHTML = '';
+                
+                if (datos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-warning">No se encontraron redes.</td></tr>';
+                    return;
+                }
+
+                datos.forEach(red => {
+                    const fila = document.createElement('tr');
+                    
+                    let claseStatus = 'status-offline';
+                    if (red.status === 'Online') claseStatus = 'status-online';
+                    else if (red.status === 'Fantasma') claseStatus = 'status-fantasma';
+
+                    const idSeguro = crearIdSeguro(red.id);
+
+                    fila.innerHTML = `
+                        <td>${red.id}</td>
+                        <td>${red.descripcion}</td>
+                        <td class="${claseStatus}">${red.status}</td>
+                        <td id="pot-${idSeguro}" class="loading-text">${red.rx_power_onu}</td>
+                        <td><strong>${red.cliente_pppoe}</strong></td>
+                        <td>${red.tiempo_activo}</td>
+                    `;
+                    tbody.appendChild(fila);
+                });
+
+                // Disparamos la fase 2
+                cargarPotenciasSilencioso();
+
+            } else {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Error al conectar con el servidor interno.</td></tr>';
+            }
+        }
+
+        async function cargarPotenciasSilencioso() {
+            console.log("Pidiendo potencias al servidor de fondo...");
+            const respuesta = await fetch('/api/potencias');
+            
+            if (respuesta.ok) {
+                const json = await respuesta.json();
+                const potencias = json.datos;
+                console.log("Datos recibidos de potencias:", potencias);
+                
+                if (Object.keys(potencias).length === 0) {
+                    document.querySelectorAll('.loading-text').forEach(celda => {
+                        celda.innerText = 'Sin respuesta de OLT';
+                        celda.style.color = 'red';
+                        celda.classList.remove('loading-text');
+                    });
+                    return;
+                }
+
+                for (const [idOlt, valorPotencia] of Object.entries(potencias)) {
+                    const celda = document.getElementById('pot-' + crearIdSeguro(idOlt));
+                    if (celda) {
+                        celda.innerText = valorPotencia;
+                        celda.classList.remove('loading-text');
+                    }
+                }
+            } else {
+                console.log("Fallo en la petición, estatus HTTP:", respuesta.status);
+                document.querySelectorAll('.loading-text').forEach(celda => {
+                    celda.innerText = 'Fallo de conexión';
+                    celda.style.color = 'red';
+                    celda.classList.remove('loading-text');
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', cargarDatosPrincipales);
+    </script>
+</body>
+</html>
