@@ -3,133 +3,1316 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitor de Redes</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>INTERNET MH — Plataforma Operativa & Monitor GPON/PPPoE</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        body { background-color: #f4f6f9; }
-        .status-online { color: #198754; font-weight: bold; }
-        .status-offline { color: #dc3545; font-weight: bold; }
-        .status-fantasma { color: #fd7e14; font-weight: bold; } 
-        .loading-text { font-style: italic; color: #6c757d; font-size: 0.9em; }
+        :root {
+            --mh-navy: #0f172a;
+            --mh-slate: #1e293b;
+            --mh-bg: #f1f5f9;
+        }
+        body {
+            background-color: var(--mh-bg);
+            color: #0f172a;
+            min-height: 100vh;
+        }
+        .topbar-mh {
+            background-color: var(--mh-navy);
+            border-bottom: 1px solid var(--mh-slate);
+            color: #f8fafc;
+        }
+        .brand-title {
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #f8fafc;
+            font-size: 1.05rem;
+        }
+        .subnav-mh {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .nav-view-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 0.35rem;
+            padding: 0.5rem 0;
+            scrollbar-width: thin;
+        }
+        .nav-view-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.88rem;
+            padding: 0.45rem 0.9rem;
+            border-radius: 0.5rem;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .nav-view-btn:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .nav-view-btn.active {
+            background-color: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+        }
+        .health-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.28rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            max-width: 100%;
+            white-space: normal;
+            line-height: 1.25;
+        }
+        .health-loading {
+            background-color: rgba(148, 163, 184, 0.15);
+            color: #cbd5e1;
+            border-color: rgba(148, 163, 184, 0.3);
+        }
+        .health-ok {
+            background-color: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+            border-color: rgba(34, 197, 94, 0.35);
+        }
+        .health-error {
+            background-color: rgba(239, 68, 68, 0.18);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.45);
+        }
+        .health-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background-color: currentColor;
+        }
+        .operator-badge {
+            background-color: rgba(14, 165, 233, 0.16);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 0.28rem 0.68rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .kpi-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            background-color: #ffffff;
+            padding: 0.85rem 1rem;
+            height: 100%;
+        }
+        .kpi-label {
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            font-weight: 700;
+            color: #64748b;
+        }
+        .kpi-value {
+            font-size: 1.55rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-top: 0.15rem;
+        }
+        .kpi-sub {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+        .filter-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            background-color: #ffffff;
+        }
+        .zone-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.24rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .zone-select-inline {
+            font-size: 0.78rem;
+            padding: 0.2rem 1.7rem 0.2rem 0.5rem;
+            min-width: 145px;
+            max-width: 195px;
+            border-color: #cbd5e1;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 0.22rem 0.58rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+        .status-online {
+            background-color: rgba(25, 135, 84, 0.13);
+            color: #15803d;
+        }
+        .status-offline {
+            background-color: rgba(220, 53, 69, 0.13);
+            color: #b91c1c;
+        }
+        .status-fantasma {
+            background-color: rgba(253, 126, 20, 0.16);
+            color: #c2410c;
+        }
+        .power-ok {
+            color: #15803d;
+            font-weight: 600;
+        }
+        .power-warn {
+            color: #b45309;
+            font-weight: 600;
+        }
+        .power-critical {
+            background-color: rgba(220, 53, 69, 0.14);
+            color: #b91c1c;
+            font-weight: 700;
+            padding: 0.18rem 0.5rem;
+            border-radius: 0.375rem;
+            display: inline-block;
+        }
+        .loading-text {
+            font-style: italic;
+            color: #64748b;
+            font-size: 0.86rem;
+        }
+        .color-swatch-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 1px #cbd5e1;
+            cursor: pointer;
+            padding: 0;
+        }
+        .color-swatch-btn:focus-visible {
+            outline: 2px solid #0d6efd;
+            outline-offset: 2px;
+        }
+        .table-mh thead th {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body>
-    <div class="container mt-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Monitor OLT y MikroTik</h2>
-            <button class="btn btn-primary" onclick="cargarDatosPrincipales()">Refrescar Datos</button>
-        </div>
-
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>ONU ID</th>
-                                <th>Descripción OLT</th>
-                                <th>Estado OLT</th>
-                                <th>Potencia RX (ONU)</th>
-                                <th>Cliente PPPoE</th>
-                                <th>Uptime</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-redes">
-                            <tr>
-                                <td colspan="6" class="text-center text-muted">Cargando conexión con la red...</td>
-                            </tr>
-                        </tbody>
-                    </table>
+    <!-- Barra superior de estado NOC y operador -->
+    <header class="topbar-mh py-2 px-3 shadow-sm sticky-top">
+        <div class="container-fluid">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="brand-title">INTERNET MH</span>
+                    <span class="badge text-bg-secondary" style="font-size: 0.7rem;">NOC 24/7</span>
                 </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2" id="health-bar" aria-live="polite">
+                    <span id="health-supabase" class="health-pill health-loading">
+                        <span class="health-dot"></span>
+                        <span class="health-text">BD: Verificando...</span>
+                    </span>
+                    <span id="health-olt" class="health-pill health-loading">
+                        <span class="health-dot"></span>
+                        <span class="health-text">OLT: Verificando...</span>
+                    </span>
+                    <span id="health-mikrotik" class="health-pill health-loading">
+                        <span class="health-dot"></span>
+                        <span class="health-text">MikroTik: Verificando...</span>
+                    </span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <span class="operator-badge" id="active-operator">Operador: {{OPERATOR_NAME}}</span>
+                    <form method="post" action="/logout" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-light">Cerrar sesión</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Barra limpia de navegación entre vistas del sistema -->
+    <nav class="subnav-mh px-3 shadow-xs" aria-label="Vistas principales">
+        <div class="container-fluid">
+            <div class="nav-view-tabs" role="tablist">
+                <button type="button" class="nav-view-btn active" data-target="view-red" role="tab" aria-selected="true">
+                    1. Red &amp; OLT
+                </button>
+                <button type="button" class="nav-view-btn" data-target="view-cobranza" role="tab" aria-selected="false">
+                    2. Clientes &amp; Cobranza
+                </button>
+                <button type="button" class="nav-view-btn" data-target="view-finanzas" role="tab" aria-selected="false">
+                    3. Métricas &amp; Finanzas
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid px-3 px-lg-4 mt-3 mb-5">
+        <!-- ============================================================== -->
+        <!-- VISTA 1: RED & OLT (FASE 2 ACTIVA)                             -->
+        <!-- ============================================================== -->
+        <section id="view-red" class="view-section">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h1 class="h4 fw-bold mb-0">Monitor Técnico OLT GPON &amp; MikroTik</h1>
+                    <p class="text-muted small mb-0">Clasificación por zona, potencia óptica RX y sesiones PPPoE sincronizadas con Supabase</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-success btn-sm fw-semibold px-3" id="btn-open-new-zone">
+                        + Nueva Zona
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3" id="btn-refresh-all">
+                        Refrescar Datos
+                    </button>
+                </div>
+            </div>
+
+            <!-- Aviso no bloqueante cuando la OLT no responde lectura en vivo -->
+            <div id="olt-warning-banner" class="alert alert-warning py-2 px-3 small d-none" role="alert"></div>
+
+            <!-- Contadores rápidos en tiempo real sobre la tabla filtrada -->
+            <div class="row g-2 g-md-3 mb-3">
+                <div class="col-6 col-lg-3">
+                    <div class="kpi-card shadow-xs">
+                        <div class="kpi-label">Total visibles</div>
+                        <div class="kpi-value text-dark" id="count-visible">0</div>
+                        <div class="kpi-sub" id="count-total-sub">de 0 registradas</div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="kpi-card shadow-xs">
+                        <div class="kpi-label">Online</div>
+                        <div class="kpi-value text-success" id="count-online">0</div>
+                        <div class="kpi-sub">ONUs activas en vista</div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="kpi-card shadow-xs">
+                        <div class="kpi-label">Offline</div>
+                        <div class="kpi-value text-danger" id="count-offline">0</div>
+                        <div class="kpi-sub">ONUs sin enlace óptico</div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="kpi-card shadow-xs">
+                        <div class="kpi-label">Señal baja</div>
+                        <div class="kpi-value text-warning-emphasis" id="count-low-signal">0</div>
+                        <div class="kpi-sub">Potencia crítica &lt; -27 dBm</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de filtros combinables en tiempo real -->
+            <div class="filter-card p-3 mb-3 shadow-xs">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4 col-lg-3">
+                        <label for="filter-search" class="form-label small fw-semibold text-secondary mb-1">
+                            Buscar cliente / ONU / PPPoE
+                        </label>
+                        <input
+                            type="search"
+                            id="filter-search"
+                            class="form-control form-control-sm"
+                            placeholder="Ej. Juan, 123-, GPON0/1:4..."
+                            autocomplete="off"
+                        >
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-3">
+                        <label for="filter-zone" class="form-label small fw-semibold text-secondary mb-1">
+                            Zona
+                        </label>
+                        <select id="filter-zone" class="form-select form-select-sm">
+                            <option value="ALL">Todas las zonas</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2 col-lg-2">
+                        <label for="filter-status" class="form-label small fw-semibold text-secondary mb-1">
+                            Estado
+                        </label>
+                        <select id="filter-status" class="form-select form-select-sm">
+                            <option value="ALL">Todos</option>
+                            <option value="Online">Online</option>
+                            <option value="Offline">Offline</option>
+                            <option value="Fantasma">Fantasma</option>
+                        </select>
+                    </div>
+                    <div class="col-8 col-md-2 col-lg-2">
+                        <label for="filter-power" class="form-label small fw-semibold text-secondary mb-1">
+                            Potencia óptica
+                        </label>
+                        <select id="filter-power" class="form-select form-select-sm">
+                            <option value="ALL">Todas las señales</option>
+                            <option value="CRITICAL">Crítica (&lt; -27 dBm)</option>
+                        </select>
+                    </div>
+                    <div class="col-4 col-md-1 col-lg-2 d-grid">
+                        <button type="button" id="btn-clear-filters" class="btn btn-outline-secondary btn-sm">
+                            Limpiar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla principal de ONUs y sesiones PPPoE -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-mh">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th class="ps-3">ONU ID</th>
+                                    <th>Suscriptor / Descripción OLT</th>
+                                    <th>Zona</th>
+                                    <th>Estado OLT</th>
+                                    <th>Potencia RX (ONU)</th>
+                                    <th>Cliente PPPoE</th>
+                                    <th class="pe-3">Uptime</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-redes">
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-4">Cargando conexión con la red...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 2: CLIENTES & COBRANZA (AVISO TEMPORAL FASE 3)           -->
+        <!-- ============================================================== -->
+        <section id="view-cobranza" class="view-section d-none">
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-body p-4 p-md-5 text-center">
+                    <span class="badge text-bg-primary mb-2">Próximo Módulo</span>
+                    <h2 class="h4 fw-bold">En construcción — Fase 3</h2>
+                    <p class="text-muted mx-auto mb-3" style="max-width: 560px;">
+                        Aquí operará el panel de <strong>Clientes &amp; Cobranza Mensual</strong>: ordenamiento por día de pago,
+                        interruptor Pagado / No pagado, cálculo automático de meses de adeudo y confirmación humana por Telegram con botón Revertir.
+                    </p>
+                    <button type="button" class="btn btn-outline-dark btn-sm btn-back-to-red">
+                        Volver a 1. Red &amp; OLT
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 3: MÉTRICAS & FINANZAS (AVISO TEMPORAL FASE 4)           -->
+        <!-- ============================================================== -->
+        <section id="view-finanzas" class="view-section d-none">
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-body p-4 p-md-5 text-center">
+                    <span class="badge text-bg-info mb-2">Próximo Módulo</span>
+                    <h2 class="h4 fw-bold">En construcción — Fase 4</h2>
+                    <p class="text-muted mx-auto mb-3" style="max-width: 560px;">
+                        Aquí se visualizarán las <strong>Métricas &amp; Finanzas</strong> de INTERNET MH: ingresos estimados vs. cobrados,
+                        registro de gastos operativos (enlaces troncales y material) y cierres financieros automáticos el día 1 de cada mes.
+                    </p>
+                    <button type="button" class="btn btn-outline-dark btn-sm btn-back-to-red">
+                        Volver a 1. Red &amp; OLT
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal para crear nueva etiqueta de zona (+ Nueva Zona) -->
+    <div class="modal fade" id="modalNuevaZona" tabindex="-1" aria-labelledby="modalNuevaZonaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="form-nueva-zona" novalidate>
+                    <div class="modal-header">
+                        <h2 class="modal-title h5 fw-bold" id="modalNuevaZonaLabel">Nueva Etiqueta de Zona</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="zone-modal-error" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label for="zone-name-input" class="form-label small fw-semibold">Nombre de la zona *</label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="zone-name-input"
+                                maxlength="80"
+                                placeholder="Ej. Villa de las Flores, Rubén Jaramillo..."
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="zone-color-input" class="form-label small fw-semibold d-block">Color distintivo</label>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <input
+                                    type="color"
+                                    class="form-control form-control-color"
+                                    id="zone-color-input"
+                                    value="#0d6efd"
+                                    title="Elegir color para la etiqueta"
+                                >
+                                <div class="d-flex flex-wrap gap-1" id="zone-color-presets" aria-label="Colores sugeridos">
+                                    <button type="button" class="color-swatch-btn" data-color="#0d6efd" style="background-color: #0d6efd;" title="Azul"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#198754" style="background-color: #198754;" title="Verde"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#6f42c1" style="background-color: #6f42c1;" title="Morado"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#fd7e14" style="background-color: #fd7e14;" title="Naranja"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#dc3545" style="background-color: #dc3545;" title="Rojo"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#0dcaf0" style="background-color: #0dcaf0;" title="Cian"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#20c997" style="background-color: #20c997;" title="Turquesa"></button>
+                                    <button type="button" class="color-swatch-btn" data-color="#6c757d" style="background-color: #6c757d;" title="Gris"></button>
+                                </div>
+                            </div>
+                            <div class="small text-muted d-flex align-items-center gap-2">
+                                <span>Vista previa:</span>
+                                <span id="zone-badge-preview" class="zone-badge">Nueva Zona</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="zone-desc-input" class="form-label small fw-semibold">Descripción (opcional)</label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="zone-desc-input"
+                                maxlength="250"
+                                placeholder="Referencia del sector o colonia"
+                            >
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-semibold px-3" id="btn-save-zone">
+                            Guardar Zona
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 
+    <!-- Contenedor de avisos rápidos (Toasts XSS-safe) -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function crearIdSeguro(idOlt) {
-            return idOlt.replace(/[\/:]/g, '-');
+        /* =====================================================================
+           SEGURIDAD XSS ESTRICTA Y UTILIDADES DE SANITIZACIÓN
+           Ningún dato dinámico de OLT, MikroTik o Supabase se inyecta vía innerHTML.
+           ===================================================================== */
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
-        async function cargarDatosPrincipales() {
-            const tbody = document.getElementById('tabla-redes');
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Actualizando estado general...</td></tr>';
-            
-            const respuesta = await fetch('/api/redes');
-            
-            if (respuesta.ok) {
-                const json = await respuesta.json();
-                const datos = json.datos;
-                tbody.innerHTML = '';
-                
-                if (datos.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-warning">No se encontraron redes.</td></tr>';
-                    return;
-                }
+        function sanitizeHexColor(hex) {
+            const clean = String(hex || '').trim();
+            return /^#[0-9a-fA-F]{6}$/.test(clean) ? clean : '#6c757d';
+        }
 
-                datos.forEach(red => {
-                    const fila = document.createElement('tr');
-                    
-                    let claseStatus = 'status-offline';
-                    if (red.status === 'Online') claseStatus = 'status-online';
-                    else if (red.status === 'Fantasma') claseStatus = 'status-fantasma';
+        function getReadableTextColor(hexColor) {
+            const safe = sanitizeHexColor(hexColor);
+            const r = parseInt(safe.slice(1, 3), 16);
+            const g = parseInt(safe.slice(3, 5), 16);
+            const b = parseInt(safe.slice(5, 7), 16);
+            const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+            return yiq >= 160 ? '#0f172a' : '#ffffff';
+        }
 
-                    const idSeguro = crearIdSeguro(red.id);
+        function aplicarEstiloBadgeZona(badgeEl, nombreZona, colorHex) {
+            const bg = sanitizeHexColor(colorHex);
+            badgeEl.textContent = String(nombreZona || 'Sin Zona Asignada');
+            badgeEl.style.backgroundColor = bg;
+            badgeEl.style.color = getReadableTextColor(bg);
+            badgeEl.title = String(nombreZona || '');
+        }
 
-                    fila.innerHTML = `
-                        <td>${red.id}</td>
-                        <td>${red.descripcion}</td>
-                        <td class="${claseStatus}">${red.status}</td>
-                        <td id="pot-${idSeguro}" class="loading-text">${red.rx_power_onu}</td>
-                        <td><strong>${red.cliente_pppoe}</strong></td>
-                        <td>${red.tiempo_activo}</td>
-                    `;
-                    tbody.appendChild(fila);
-                });
+        function crearIdSeguro(idOlt) {
+            return String(idOlt || '').replace(/[^a-zA-Z0-9_-]/g, '-');
+        }
 
-                // Disparamos la fase 2
-                cargarPotenciasSilencioso();
+        function normalizarTextoBusqueda(valor) {
+            return String(valor || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
 
+        function parseRxPowerDbm(rawValue) {
+            if (rawValue === null || rawValue === undefined) return null;
+            const str = String(rawValue).trim();
+            if (!str || str === '-' || str === '--') return null;
+            if (/cargando|sin respuesta|fallo|n\/a|none|null|offline/i.test(str)) return null;
+            const match = str.match(/-?\d+(?:\.\d+)?/);
+            if (!match) return null;
+            const num = parseFloat(match[0]);
+            if (!Number.isFinite(num) || num === 0) return null;
+            return num;
+        }
+
+        /* =====================================================================
+           ESTADO EN MEMORIA DEL DASHBOARD
+           ===================================================================== */
+        const CRITICAL_POWER_THRESHOLD_DBM = -27.0;
+        let allNetworks = [];
+        let activeZones = [];
+        let potenciasLoaded = false;
+        let potenciasHasError = false;
+        let nuevaZonaModalInstance = null;
+
+        function verificarNoAutorizado(respuesta) {
+            if (respuesta.status === 401) {
+                window.location.href = '/login';
+                return true;
+            }
+            return false;
+        }
+
+        function mostrarToast(mensaje, tipo = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const bgClass = tipo === 'danger'
+                ? 'text-bg-danger'
+                : (tipo === 'warning' ? 'text-bg-warning' : 'text-bg-dark');
+
+            const toastEl = document.createElement('div');
+            toastEl.className = `toast align-items-center ${bgClass} border-0`;
+            toastEl.setAttribute('role', 'status');
+            toastEl.setAttribute('aria-live', 'polite');
+            toastEl.setAttribute('aria-atomic', 'true');
+
+            const flexDiv = document.createElement('div');
+            flexDiv.className = 'd-flex';
+
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'toast-body small fw-semibold';
+            bodyDiv.textContent = String(mensaje || '');
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = tipo === 'warning' ? 'btn-close me-2 m-auto' : 'btn-close btn-close-white me-2 m-auto';
+            closeBtn.setAttribute('data-bs-dismiss', 'toast');
+            closeBtn.setAttribute('aria-label', 'Cerrar');
+
+            flexDiv.append(bodyDiv, closeBtn);
+            toastEl.appendChild(flexDiv);
+            container.appendChild(toastEl);
+
+            if (window.bootstrap && window.bootstrap.Toast) {
+                const bsToast = new window.bootstrap.Toast(toastEl, { delay: 3800 });
+                toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+                bsToast.show();
             } else {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Error al conectar con el servidor interno.</td></tr>';
+                setTimeout(() => toastEl.remove(), 3800);
             }
         }
 
-        async function cargarPotenciasSilencioso() {
-            console.log("Pidiendo potencias al servidor de fondo...");
-            const respuesta = await fetch('/api/potencias');
-            
-            if (respuesta.ok) {
-                const json = await respuesta.json();
-                const potencias = json.datos;
-                console.log("Datos recibidos de potencias:", potencias);
-                
-                if (Object.keys(potencias).length === 0) {
-                    document.querySelectorAll('.loading-text').forEach(celda => {
-                        celda.innerText = 'Sin respuesta de OLT';
-                        celda.style.color = 'red';
-                        celda.classList.remove('loading-text');
-                    });
-                    return;
+        /* =====================================================================
+           NAVEGACIÓN SUPERIOR ENTRE VISTAS (1. RED, 2. COBRANZA, 3. FINANZAS)
+           ===================================================================== */
+        function cambiarVistaActiva(targetId) {
+            document.querySelectorAll('.view-section').forEach(sec => {
+                if (sec.id === targetId) {
+                    sec.classList.remove('d-none');
+                } else {
+                    sec.classList.add('d-none');
+                }
+            });
+
+            document.querySelectorAll('.nav-view-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-target') === targetId;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+        }
+
+        /* =====================================================================
+           SALUD DEL SISTEMA (/api/health)
+           ===================================================================== */
+        function actualizarIndicadorSalud(elementId, nombreCorto, info) {
+            const pill = document.getElementById(elementId);
+            if (!pill) return;
+            const textoSpan = pill.querySelector('.health-text');
+            pill.classList.remove('health-loading', 'health-ok', 'health-error');
+
+            if (info && info.status === 'OK') {
+                pill.classList.add('health-ok');
+                const lat = (typeof info.latency_ms === 'number') ? ` (${Math.round(info.latency_ms)} ms)` : '';
+                textoSpan.textContent = `${nombreCorto}: OK${lat}`;
+                pill.title = `${nombreCorto} operativo — Latencia: ${info.latency_ms} ms`;
+            } else {
+                pill.classList.add('health-error');
+                const detalle = (info && info.detail) ? info.detail : 'Sin respuesta';
+                textoSpan.textContent = `${nombreCorto}: ${detalle}`;
+                pill.title = `Latencia: ${info ? info.latency_ms : 0} ms`;
+            }
+        }
+
+        async function cargarEstadoSalud() {
+            try {
+                const respuesta = await fetch('/api/health', { cache: 'no-store' });
+                if (verificarNoAutorizado(respuesta)) return;
+                if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+
+                const data = await respuesta.json();
+                const srv = data.services || {};
+                actualizarIndicadorSalud('health-supabase', 'BD', srv.supabase);
+                actualizarIndicadorSalud('health-olt', 'OLT', srv.olt);
+                actualizarIndicadorSalud('health-mikrotik', 'MikroTik', srv.mikrotik);
+            } catch (err) {
+                const fallo = { status: 'ERROR', detail: 'Sin conexión al panel', latency_ms: 0 };
+                actualizarIndicadorSalud('health-supabase', 'BD', fallo);
+                actualizarIndicadorSalud('health-olt', 'OLT', fallo);
+                actualizarIndicadorSalud('health-mikrotik', 'MikroTik', fallo);
+            }
+        }
+
+        /* =====================================================================
+           GESTIÓN DE ETIQUETAS DE ZONA (/api/zones)
+           ===================================================================== */
+        async function cargarZonas() {
+            try {
+                const resp = await fetch('/api/zones', { cache: 'no-store' });
+                if (verificarNoAutorizado(resp)) return;
+                if (!resp.ok) return;
+
+                const data = await resp.json();
+                if (Array.isArray(data.zones)) {
+                    activeZones = data.zones.map(z => ({
+                        id: String(z.id || ''),
+                        name: String(z.name || ''),
+                        color_hex: sanitizeHexColor(z.color_hex),
+                        description: String(z.description || '')
+                    }));
+                    poblarSelectorFiltroZonas();
+                }
+            } catch (err) {
+                // Mantiene zonas en memoria si ocurre un corte momentáneo de red
+            }
+        }
+
+        function poblarSelectorFiltroZonas() {
+            const selectFiltro = document.getElementById('filter-zone');
+            if (!selectFiltro) return;
+
+            const seleccionPrevia = selectFiltro.value || 'ALL';
+            const fragment = document.createDocumentFragment();
+
+            const optAll = document.createElement('option');
+            optAll.value = 'ALL';
+            optAll.textContent = 'Todas las zonas';
+            fragment.appendChild(optAll);
+
+            activeZones.forEach(zona => {
+                const opt = document.createElement('option');
+                opt.value = zona.id;
+                opt.textContent = zona.name;
+                fragment.appendChild(opt);
+            });
+
+            selectFiltro.replaceChildren(fragment);
+
+            const existePrevia = seleccionPrevia === 'ALL' || activeZones.some(z => z.id === seleccionPrevia);
+            selectFiltro.value = existePrevia ? seleccionPrevia : 'ALL';
+        }
+
+        function construirOpcionesZonaParaSuscriptor(selectEl, selectedZoneId) {
+            const fragment = document.createDocumentFragment();
+
+            if (activeZones.length === 0) {
+                const optEmpty = document.createElement('option');
+                optEmpty.value = '';
+                optEmpty.textContent = 'Sin zonas disponibles';
+                fragment.appendChild(optEmpty);
+                selectEl.replaceChildren(fragment);
+                selectEl.disabled = true;
+                return;
+            }
+
+            let foundSelected = false;
+            activeZones.forEach(z => {
+                const opt = document.createElement('option');
+                opt.value = z.id;
+                opt.textContent = z.name;
+                if (selectedZoneId && z.id === selectedZoneId) {
+                    opt.selected = true;
+                    foundSelected = true;
+                }
+                fragment.appendChild(opt);
+            });
+
+            if (!foundSelected && selectedZoneId) {
+                const optCurrent = document.createElement('option');
+                optCurrent.value = selectedZoneId;
+                optCurrent.textContent = 'Zona actual';
+                optCurrent.selected = true;
+                fragment.insertBefore(optCurrent, fragment.firstChild);
+            }
+
+            selectEl.replaceChildren(fragment);
+            selectEl.disabled = false;
+        }
+
+        async function cambiarZonaSuscriptor(redItem, nuevoZoneId, selectEl, badgeEl) {
+            if (!redItem.subscriber_id || !nuevoZoneId) return;
+            const anteriorZoneId = redItem.zone_id;
+            const anteriorZoneName = redItem.zone_name;
+            const anteriorZoneColor = redItem.zone_color;
+
+            selectEl.disabled = true;
+
+            try {
+                const resp = await fetch(`/api/subscribers/${encodeURIComponent(redItem.subscriber_id)}/zone`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ zone_id: nuevoZoneId })
+                });
+                if (verificarNoAutorizado(resp)) return;
+
+                const body = await resp.json().catch(() => ({}));
+                if (!resp.ok || !body.ok) {
+                    throw new Error(body.detail || `No se pudo actualizar la zona (HTTP ${resp.status})`);
                 }
 
-                for (const [idOlt, valorPotencia] of Object.entries(potencias)) {
-                    const celda = document.getElementById('pot-' + crearIdSeguro(idOlt));
-                    if (celda) {
-                        celda.innerText = valorPotencia;
-                        celda.classList.remove('loading-text');
+                const zonaActualizada = body.zone || {};
+                redItem.zone_id = String(zonaActualizada.id || nuevoZoneId);
+                redItem.zone_name = String(zonaActualizada.name || anteriorZoneName);
+                redItem.zone_color = sanitizeHexColor(zonaActualizada.color_hex || anteriorZoneColor);
+
+                aplicarEstiloBadgeZona(badgeEl, redItem.zone_name, redItem.zone_color);
+                mostrarToast(`Zona asignada: ${redItem.full_name || redItem.id} → ${redItem.zone_name}`, 'success');
+
+                // Si hay un filtro de zona activo y el registro dejó de pertenecer a esa zona, re-filtrar
+                const filtroZonaActual = document.getElementById('filter-zone').value;
+                if (filtroZonaActual !== 'ALL') {
+                    renderizarTablaYContadores();
+                } else {
+                    actualizarContadores(obtenerRedesFiltradas());
+                }
+            } catch (err) {
+                selectEl.value = anteriorZoneId || '';
+                aplicarEstiloBadgeZona(badgeEl, anteriorZoneName, anteriorZoneColor);
+                mostrarToast(err.message || 'Error al guardar cambio de zona', 'danger');
+            } finally {
+                selectEl.disabled = false;
+            }
+        }
+
+        /* =====================================================================
+           FILTRADO EN TIEMPO REAL Y CONTADORES RÁPIDOS
+           ===================================================================== */
+        function obtenerRedesFiltradas() {
+            const filtroZona = document.getElementById('filter-zone').value || 'ALL';
+            const filtroStatus = document.getElementById('filter-status').value || 'ALL';
+            const filtroPower = document.getElementById('filter-power').value || 'ALL';
+            const textoBusqueda = normalizarTextoBusqueda(document.getElementById('filter-search').value);
+
+            return allNetworks.filter(red => {
+                if (filtroZona !== 'ALL') {
+                    if (!red.zone_id || red.zone_id !== filtroZona) {
+                        return false;
                     }
                 }
+
+                if (filtroStatus !== 'ALL') {
+                    if (String(red.status || '') !== filtroStatus) {
+                        return false;
+                    }
+                }
+
+                if (filtroPower === 'CRITICAL') {
+                    const dbm = parseRxPowerDbm(red.rx_power_onu);
+                    if (dbm === null || dbm >= CRITICAL_POWER_THRESHOLD_DBM) {
+                        return false;
+                    }
+                }
+
+                if (textoBusqueda) {
+                    const campos = [
+                        red.id,
+                        red.full_name,
+                        red.descripcion,
+                        red.cliente_pppoe,
+                        red.saved_pppoe_username,
+                        red.zone_name
+                    ];
+                    const coincide = campos.some(campo => normalizarTextoBusqueda(campo).includes(textoBusqueda));
+                    if (!coincide) return false;
+                }
+
+                return true;
+            });
+        }
+
+        function actualizarContadores(listaVisible) {
+            const totalRegistradas = allNetworks.length;
+            const visibles = listaVisible.length;
+            let onlineCount = 0;
+            let offlineCount = 0;
+            let lowSignalCount = 0;
+
+            listaVisible.forEach(red => {
+                if (red.status === 'Online') {
+                    onlineCount += 1;
+                } else if (red.status === 'Offline') {
+                    offlineCount += 1;
+                }
+
+                const dbm = parseRxPowerDbm(red.rx_power_onu);
+                if (dbm !== null && dbm < CRITICAL_POWER_THRESHOLD_DBM) {
+                    lowSignalCount += 1;
+                }
+            });
+
+            document.getElementById('count-visible').textContent = String(visibles);
+            document.getElementById('count-total-sub').textContent = `de ${totalRegistradas} registradas`;
+            document.getElementById('count-online').textContent = String(onlineCount);
+            document.getElementById('count-offline').textContent = String(offlineCount);
+            document.getElementById('count-low-signal').textContent = String(lowSignalCount);
+        }
+
+        function renderizarMensajeTabla(mensaje, claseTexto = 'text-muted') {
+            const tbody = document.getElementById('tabla-redes');
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 7;
+            td.className = `text-center py-4 ${claseTexto}`;
+            td.textContent = String(mensaje || '');
+            tr.appendChild(td);
+            tbody.replaceChildren(tr);
+        }
+
+        function aplicarFormatoCeldaPotencia(tdPot, rawPowerValue) {
+            tdPot.replaceChildren();
+            tdPot.className = '';
+            tdPot.style.color = '';
+
+            const texto = String(rawPowerValue || '-');
+            if (texto.includes('Cargando') && !potenciasLoaded && !potenciasHasError) {
+                tdPot.className = 'loading-text';
+                tdPot.textContent = texto;
+                return;
+            }
+
+            if (texto.includes('Cargando') && potenciasHasError) {
+                tdPot.className = 'text-danger small fw-semibold';
+                tdPot.textContent = 'Sin respuesta de OLT';
+                return;
+            }
+
+            const dbm = parseRxPowerDbm(texto);
+            if (dbm === null) {
+                tdPot.className = 'text-muted small';
+                tdPot.textContent = texto.includes('Cargando') ? '-' : texto;
+                return;
+            }
+
+            const span = document.createElement('span');
+            span.textContent = texto.toLowerCase().includes('dbm') ? texto : `${dbm.toFixed(2)} dBm`;
+
+            if (dbm < CRITICAL_POWER_THRESHOLD_DBM) {
+                span.className = 'power-critical';
+                span.title = 'Potencia óptica crítica (< -27 dBm): revisar atenuación / conector / fibra';
+            } else if (dbm < -25.0) {
+                span.className = 'power-warn';
+                span.title = 'Potencia óptica en margen preventivo';
             } else {
-                console.log("Fallo en la petición, estatus HTTP:", respuesta.status);
-                document.querySelectorAll('.loading-text').forEach(celda => {
-                    celda.innerText = 'Fallo de conexión';
-                    celda.style.color = 'red';
-                    celda.classList.remove('loading-text');
-                });
+                span.className = 'power-ok';
+            }
+
+            tdPot.appendChild(span);
+        }
+
+        function renderizarTablaYContadores() {
+            const filtradas = obtenerRedesFiltradas();
+            actualizarContadores(filtradas);
+
+            if (allNetworks.length === 0) {
+                renderizarMensajeTabla('No se detectaron ONUs ni sesiones activas en este momento.', 'text-warning-emphasis');
+                return;
+            }
+
+            if (filtradas.length === 0) {
+                renderizarMensajeTabla('Ninguna ONU coincide con los filtros seleccionados.', 'text-muted');
+                return;
+            }
+
+            const tbody = document.getElementById('tabla-redes');
+            const fragment = document.createDocumentFragment();
+
+            filtradas.forEach(red => {
+                const tr = document.createElement('tr');
+                const idSeguro = crearIdSeguro(red.id);
+
+                // 1. ONU ID
+                const tdId = document.createElement('td');
+                tdId.className = 'ps-3 fw-semibold text-nowrap font-monospace small';
+                tdId.textContent = String(red.id || '-');
+
+                // 2. Suscriptor / Descripción OLT
+                const tdDesc = document.createElement('td');
+                const divNombre = document.createElement('div');
+                divNombre.className = 'fw-semibold text-dark';
+                divNombre.textContent = String(red.full_name || red.descripcion || '-');
+                tdDesc.appendChild(divNombre);
+
+                const rawDesc = String(red.descripcion || '').trim();
+                if (rawDesc && rawDesc !== String(red.full_name || '').trim()) {
+                    const divSub = document.createElement('div');
+                    divSub.className = 'text-muted small';
+                    divSub.textContent = `OLT: ${rawDesc}`;
+                    tdDesc.appendChild(divSub);
+                }
+
+                // 3. Zona (Badge con color_hex + selector inline rápido)
+                const tdZona = document.createElement('td');
+                const zoneWrap = document.createElement('div');
+                zoneWrap.className = 'd-flex flex-column align-items-start gap-1';
+
+                const badgeZona = document.createElement('span');
+                badgeZona.className = 'zone-badge';
+                aplicarEstiloBadgeZona(badgeZona, red.zone_name, red.zone_color);
+                zoneWrap.appendChild(badgeZona);
+
+                if (red.subscriber_id) {
+                    const selectZona = document.createElement('select');
+                    selectZona.className = 'form-select form-select-sm zone-select-inline';
+                    selectZona.setAttribute('aria-label', `Cambiar zona de ${escapeHtml(red.full_name || red.id)}`);
+                    construirOpcionesZonaParaSuscriptor(selectZona, red.zone_id);
+                    selectZona.addEventListener('change', (ev) => {
+                        cambiarZonaSuscriptor(red, ev.target.value, selectZona, badgeZona);
+                    });
+                    zoneWrap.appendChild(selectZona);
+                }
+
+                tdZona.appendChild(zoneWrap);
+
+                // 4. Estado OLT
+                const tdStatus = document.createElement('td');
+                const pillStatus = document.createElement('span');
+                let claseStatus = 'status-offline';
+                if (red.status === 'Online') claseStatus = 'status-online';
+                else if (red.status === 'Fantasma') claseStatus = 'status-fantasma';
+                pillStatus.className = `status-pill ${claseStatus}`;
+                pillStatus.textContent = String(red.status || 'Offline');
+                tdStatus.appendChild(pillStatus);
+
+                // 5. Potencia RX (ONU)
+                const tdPot = document.createElement('td');
+                if (red.id && red.id !== 'NO EN OLT') {
+                    tdPot.id = 'pot-' + idSeguro;
+                }
+                aplicarFormatoCeldaPotencia(tdPot, red.rx_power_onu);
+
+                // 6. Cliente PPPoE
+                const tdCliente = document.createElement('td');
+                const strongCliente = document.createElement('strong');
+                strongCliente.className = red.cliente_pppoe === 'Desconocido' ? 'text-muted fw-normal small' : 'text-dark small';
+                strongCliente.textContent = String(red.cliente_pppoe || 'Desconocido');
+                tdCliente.appendChild(strongCliente);
+
+                if (red.cliente_pppoe === 'Desconocido' && red.saved_pppoe_username) {
+                    const histDiv = document.createElement('div');
+                    histDiv.className = 'text-muted';
+                    histDiv.style.fontSize = '0.73rem';
+                    histDiv.textContent = `Reg: ${red.saved_pppoe_username}`;
+                    tdCliente.appendChild(histDiv);
+                }
+
+                // 7. Uptime
+                const tdUptime = document.createElement('td');
+                tdUptime.className = 'pe-3 text-nowrap small';
+                tdUptime.textContent = String(red.tiempo_activo || '-');
+
+                tr.append(tdId, tdDesc, tdZona, tdStatus, tdPot, tdCliente, tdUptime);
+                fragment.appendChild(tr);
+            });
+
+            tbody.replaceChildren(fragment);
+        }
+
+        /* =====================================================================
+           CARGA DE REDES Y POTENCIAS ÓPTICAS (/api/redes y /api/potencias)
+           ===================================================================== */
+        function actualizarBannerAdvertenciaOlt(mensaje) {
+            const banner = document.getElementById('olt-warning-banner');
+            if (!banner) return;
+            if (mensaje) {
+                banner.textContent = `Aviso OLT: ${mensaje}`;
+                banner.classList.remove('d-none');
+            } else {
+                banner.textContent = '';
+                banner.classList.add('d-none');
             }
         }
 
-        document.addEventListener('DOMContentLoaded', cargarDatosPrincipales);
+        async function cargarDatosPrincipales(forzar = false) {
+            renderizarMensajeTabla('Actualizando estado general y sincronizando zonas...', 'text-muted');
+            potenciasLoaded = false;
+            potenciasHasError = false;
+
+            try {
+                const urlRedes = forzar ? '/api/redes?force=true' : '/api/redes';
+                const [_, respuesta] = await Promise.all([
+                    cargarZonas(),
+                    fetch(urlRedes, { cache: 'no-store' })
+                ]);
+
+                if (verificarNoAutorizado(respuesta)) return;
+
+                if (respuesta.ok) {
+                    const json = await respuesta.json();
+                    allNetworks = Array.isArray(json.datos) ? json.datos : [];
+                    actualizarBannerAdvertenciaOlt(json.olt_warning || '');
+                    renderizarTablaYContadores();
+
+                    const requierePotencias = allNetworks.some(
+                        r => r.id && r.id !== 'NO EN OLT' && String(r.rx_power_onu || '').includes('Cargando')
+                    );
+                    if (requierePotencias) {
+                        cargarPotenciasSilencioso(forzar);
+                    }
+                } else {
+                    const errBody = await respuesta.json().catch(() => ({}));
+                    allNetworks = [];
+                    actualizarContadores([]);
+                    renderizarMensajeTabla(
+                        errBody.mensaje || 'Error al conectar con la OLT / MikroTik.',
+                        'text-danger fw-semibold'
+                    );
+                }
+            } catch (err) {
+                allNetworks = [];
+                actualizarContadores([]);
+                renderizarMensajeTabla('Fallo de red al consultar el servidor.', 'text-danger fw-semibold');
+            }
+        }
+
+        async function cargarPotenciasSilencioso(forzar = false) {
+            try {
+                const urlPot = forzar ? '/api/potencias?force=true' : '/api/potencias';
+                const respuesta = await fetch(urlPot, { cache: 'no-store' });
+                if (verificarNoAutorizado(respuesta)) return;
+
+                if (!respuesta.ok) {
+                    throw new Error(`HTTP ${respuesta.status}`);
+                }
+
+                const json = await respuesta.json();
+                const potencias = json.datos || {};
+                const keys = Object.keys(potencias);
+
+                if (keys.length === 0) {
+                    potenciasHasError = true;
+                    allNetworks.forEach(red => {
+                        if (String(red.rx_power_onu || '').includes('Cargando')) {
+                            red.rx_power_onu = 'Sin respuesta de OLT';
+                        }
+                    });
+                } else {
+                    potenciasLoaded = true;
+                    allNetworks.forEach(red => {
+                        if (red.id && Object.prototype.hasOwnProperty.call(potencias, red.id)) {
+                            red.rx_power_onu = String(potencias[red.id]);
+                        } else if (String(red.rx_power_onu || '').includes('Cargando')) {
+                            red.rx_power_onu = '-';
+                        }
+                    });
+                }
+
+                // Si está activo el filtro de potencia crítica, re-renderizamos filas;
+                // de lo contrario actualizamos celdas in-situ para no cerrar selectores abiertos
+                if (document.getElementById('filter-power').value === 'CRITICAL') {
+                    renderizarTablaYContadores();
+                } else {
+                    allNetworks.forEach(red => {
+                        if (!red.id || red.id === 'NO EN OLT') return;
+                        const celda = document.getElementById('pot-' + crearIdSeguro(red.id));
+                        if (celda) {
+                            aplicarFormatoCeldaPotencia(celda, red.rx_power_onu);
+                        }
+                    });
+                    actualizarContadores(obtenerRedesFiltradas());
+                }
+            } catch (err) {
+                potenciasHasError = true;
+                allNetworks.forEach(red => {
+                    if (String(red.rx_power_onu || '').includes('Cargando')) {
+                        red.rx_power_onu = 'Fallo de conexión';
+                    }
+                    if (red.id && red.id !== 'NO EN OLT') {
+                        const celda = document.getElementById('pot-' + crearIdSeguro(red.id));
+                        if (celda) {
+                            aplicarFormatoCeldaPotencia(celda, red.rx_power_onu);
+                        }
+                    }
+                });
+                actualizarContadores(obtenerRedesFiltradas());
+            }
+        }
+
+        /* =====================================================================
+           MODAL DE CREACIÓN DE NUEVA ZONA (POST /api/zones)
+           ===================================================================== */
+        function actualizarVistaPreviaNuevaZona() {
+            const nombre = document.getElementById('zone-name-input').value.trim() || 'Nueva Zona';
+            const color = sanitizeHexColor(document.getElementById('zone-color-input').value);
+            const preview = document.getElementById('zone-badge-preview');
+            aplicarEstiloBadgeZona(preview, nombre, color);
+        }
+
+        function abrirModalNuevaZona() {
+            const errBox = document.getElementById('zone-modal-error');
+            errBox.textContent = '';
+            errBox.classList.add('d-none');
+
+            document.getElementById('form-nueva-zona').reset();
+            document.getElementById('zone-color-input').value = '#0d6efd';
+            actualizarVistaPreviaNuevaZona();
+
+            if (!nuevaZonaModalInstance && window.bootstrap && window.bootstrap.Modal) {
+                nuevaZonaModalInstance = new window.bootstrap.Modal(document.getElementById('modalNuevaZona'));
+            }
+            if (nuevaZonaModalInstance) {
+                nuevaZonaModalInstance.show();
+                setTimeout(() => document.getElementById('zone-name-input').focus(), 200);
+            }
+        }
+
+        async function guardarNuevaZona(evento) {
+            evento.preventDefault();
+            const errBox = document.getElementById('zone-modal-error');
+            const btnSave = document.getElementById('btn-save-zone');
+
+            const name = document.getElementById('zone-name-input').value.trim();
+            const colorHex = sanitizeHexColor(document.getElementById('zone-color-input').value);
+            const description = document.getElementById('zone-desc-input').value.trim();
+
+            if (name.length < 2) {
+                errBox.textContent = 'Escribe un nombre de zona de al menos 2 caracteres.';
+                errBox.classList.remove('d-none');
+                return;
+            }
+
+            errBox.classList.add('d-none');
+            btnSave.disabled = true;
+
+            try {
+                const resp = await fetch('/api/zones', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        color_hex: colorHex,
+                        description: description || null
+                    })
+                });
+                if (verificarNoAutorizado(resp)) return;
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok || !data.ok) {
+                    throw new Error(data.detail || `Error al crear la zona (HTTP ${resp.status})`);
+                }
+
+                await cargarZonas();
+                renderizarTablaYContadores();
+
+                if (nuevaZonaModalInstance) {
+                    nuevaZonaModalInstance.hide();
+                }
+                mostrarToast(`Etiqueta de zona '${data.zone.name}' creada correctamente`, 'success');
+            } catch (err) {
+                errBox.textContent = err.message || 'No se pudo guardar la zona.';
+                errBox.classList.remove('d-none');
+            } finally {
+                btnSave.disabled = false;
+            }
+        }
+
+        function limpiarFiltros() {
+            document.getElementById('filter-search').value = '';
+            document.getElementById('filter-zone').value = 'ALL';
+            document.getElementById('filter-status').value = 'ALL';
+            document.getElementById('filter-power').value = 'ALL';
+            renderizarTablaYContadores();
+        }
+
+        function refrescarTodo(forzar = true) {
+            cargarEstadoSalud();
+            cargarDatosPrincipales(forzar);
+        }
+
+        /* =====================================================================
+           INICIALIZACIÓN DE EVENTOS
+           ===================================================================== */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Navegación entre pestañas principales
+            document.querySelectorAll('.nav-view-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-target');
+                    if (target) cambiarVistaActiva(target);
+                });
+            });
+            document.querySelectorAll('.btn-back-to-red').forEach(btn => {
+                btn.addEventListener('click', () => cambiarVistaActiva('view-red'));
+            });
+
+            // Botones principales de barra de acciones
+            document.getElementById('btn-refresh-all').addEventListener('click', () => refrescarTodo(true));
+            document.getElementById('btn-open-new-zone').addEventListener('click', abrirModalNuevaZona);
+
+            // Filtros combinables en tiempo real
+            document.getElementById('filter-search').addEventListener('input', renderizarTablaYContadores);
+            document.getElementById('filter-zone').addEventListener('change', renderizarTablaYContadores);
+            document.getElementById('filter-status').addEventListener('change', renderizarTablaYContadores);
+            document.getElementById('filter-power').addEventListener('change', renderizarTablaYContadores);
+            document.getElementById('btn-clear-filters').addEventListener('click', limpiarFiltros);
+
+            // Modal Nueva Zona y vista previa de badge
+            document.getElementById('zone-name-input').addEventListener('input', actualizarVistaPreviaNuevaZona);
+            document.getElementById('zone-color-input').addEventListener('input', actualizarVistaPreviaNuevaZona);
+            document.querySelectorAll('#zone-color-presets .color-swatch-btn').forEach(swatch => {
+                swatch.addEventListener('click', () => {
+                    const chosen = sanitizeHexColor(swatch.getAttribute('data-color'));
+                    document.getElementById('zone-color-input').value = chosen;
+                    actualizarVistaPreviaNuevaZona();
+                });
+            });
+            document.getElementById('form-nueva-zona').addEventListener('submit', guardarNuevaZona);
+            actualizarVistaPreviaNuevaZona();
+
+            // Carga inicial
+            cargarEstadoSalud();
+            cargarDatosPrincipales(false);
+            setInterval(cargarEstadoSalud, 30000);
+        });
     </script>
 </body>
 </html>

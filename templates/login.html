@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso Operativo — INTERNET MH</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --mh-bg: #0b1120;
+            --mh-card: #131c31;
+            --mh-border: #24324f;
+            --mh-accent: #0ea5e9;
+            --mh-accent-hover: #0284c7;
+        }
+        body {
+            background: radial-gradient(circle at top, #172554 0%, var(--mh-bg) 55%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding: 1rem;
+        }
+        .login-card {
+            background-color: var(--mh-card);
+            border: 1px solid var(--mh-border);
+            border-radius: 1rem;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+        }
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(14, 165, 233, 0.14);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            font-weight: 700;
+            font-size: 0.78rem;
+            letter-spacing: 0.06em;
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #22c55e;
+        }
+        .form-control, .form-select {
+            background-color: #0f172a;
+            border-color: #293858;
+            color: #f8fafc;
+            padding: 0.7rem 0.9rem;
+            font-size: 1rem;
+        }
+        .form-control:focus, .form-select:focus {
+            background-color: #0f172a;
+            border-color: var(--mh-accent);
+            box-shadow: 0 0 0 0.2rem rgba(14, 165, 233, 0.2);
+            color: #ffffff;
+        }
+        .btn-mh {
+            background-color: var(--mh-accent);
+            border-color: var(--mh-accent);
+            color: #ffffff;
+            font-weight: 600;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+        }
+        .btn-mh:hover, .btn-mh:focus {
+            background-color: var(--mh-accent-hover);
+            border-color: var(--mh-accent-hover);
+            color: #ffffff;
+        }
+        .form-label {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 0.35rem;
+        }
+        .helper-footer {
+            color: #64748b;
+            font-size: 0.78rem;
+        }
+    </style>
+</head>
+<body>
+    <main class="login-card p-4 p-sm-4">
+        <div class="text-center mb-4">
+            <div class="brand-badge mb-2">
+                <span class="status-dot"></span>
+                <span>NOC 24/7 • RB5009</span>
+            </div>
+            <h1 class="h4 fw-bold text-white mb-1">INTERNET MH</h1>
+            <p class="text-secondary small mb-0">Monitoreo GPON/PPPoE &amp; Gestión Operativa</p>
+        </div>
+
+        <!-- AUTH_ALERT -->
+
+        <form method="post" action="/login" id="login-form" autocomplete="on">
+            <div class="mb-3">
+                <label for="operator" class="form-label">Operador en turno <span class="text-info">*</span></label>
+                <select class="form-select" id="operator" name="operator" required>
+                    <option value="" disabled selected>Selecciona quién opera...</option>
+                    <option value="Papá" {{SELECTED_PAPÁ}}>Papá</option>
+                    <option value="Osvaldo" {{SELECTED_OSVALDO}}>Osvaldo</option>
+                    <option value="Hermano" {{SELECTED_HERMANO}}>Hermano</option>
+                </select>
+                <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                    Se registrará en la bitácora de auditoría cada acción realizada.
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="username" class="form-label">Usuario</label>
+                <input
+                    type="text"
+                    class="form-control"
+                    id="username"
+                    name="username"
+                    value="{{USERNAME_VALUE}}"
+                    placeholder="Usuario administrador"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    required
+                >
+            </div>
+
+            <div class="mb-4">
+                <label for="password" class="form-label">Contraseña</label>
+                <div class="input-group">
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="password"
+                        name="password"
+                        placeholder="••••••••••••"
+                        autocomplete="current-password"
+                        required
+                    >
+                    <button
+                        class="btn btn-outline-secondary"
+                        type="button"
+                        id="toggle-pass"
+                        aria-label="Mostrar u ocultar contraseña"
+                    >
+                        Ver
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-mh w-100" id="submit-btn">
+                Ingresar al Panel
+            </button>
+        </form>
+
+        <div class="text-center mt-4 helper-footer">
+            Sesión simultánea segura (14 días) • Protección activa por IP
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            const passInput = document.getElementById('password');
+            const toggleBtn = document.getElementById('toggle-pass');
+            const selectOp = document.getElementById('operator');
+            const form = document.getElementById('login-form');
+            const submitBtn = document.getElementById('submit-btn');
+
+            // Si un operador ya vino preseleccionado tras un error, quita el selected del placeholder
+            if (selectOp && Array.from(selectOp.options).some(opt => opt.value && opt.selected)) {
+                selectOp.options[0].selected = false;
+            }
+
+            if (toggleBtn && passInput) {
+                toggleBtn.addEventListener('click', function () {
+                    const showing = passInput.type === 'text';
+                    passInput.type = showing ? 'password' : 'text';
+                    toggleBtn.textContent = showing ? 'Ver' : 'Ocultar';
+                });
+            }
+
+            if (form && submitBtn) {
+                form.addEventListener('submit', function () {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Verificando acceso...';
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
