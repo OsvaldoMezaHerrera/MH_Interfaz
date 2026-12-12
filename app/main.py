@@ -22,6 +22,7 @@ install_memory_log_handler()
 logger = logging.getLogger("isp_monitor.main")
 
 from app.auth import (  # noqa: E402
+    apply_security_headers,
     get_session_from_request,
     is_api_or_fetch_request,
     router as auth_router,
@@ -154,19 +155,23 @@ _PUBLIC_EXACT_PATHS = frozenset({"/login", "/logout"})
 async def protect_routes_middleware(request: Request, call_next):
     path = request.url.path
     if path in _PUBLIC_EXACT_PATHS or path.startswith("/static/"):
-        return await call_next(request)
+        response = await call_next(request)
+        return apply_security_headers(response)
 
     session = get_session_from_request(request)
     if session is None:
         if is_api_or_fetch_request(request):
-            return JSONResponse(
+            response = JSONResponse(
                 status_code=401,
                 content={"detail": "Sesión requerida o expirada. Inicia sesión en /login."},
             )
-        return RedirectResponse(url="/login", status_code=303)
+        else:
+            response = RedirectResponse(url="/login", status_code=303)
+        return apply_security_headers(response)
 
     request.state.session = session
-    return await call_next(request)
+    response = await call_next(request)
+    return apply_security_headers(response)
 
 
 @app.get("/", response_class=HTMLResponse)

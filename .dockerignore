@@ -1,5 +1,38 @@
-__pycache__/
-*.pyc
+# Secretos y variables de entorno (nunca incluir en la imagen)
 .env
+.env.*
+*.pem
+*.key
+secrets.*
+
+# Control de versiones y documentación interna
+.git
 .git/
-data/last_state.json
+.gitignore
+memory-bank/
+supabase/
+AGENTS.md
+README.md
+
+# Imágenes exportadas y archivos comprimidos
+*.tar
+*.tar.gz
+*.zip
+
+# Cachés de Python y entornos virtuales locales
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Estado local en tiempo de ejecución e IDEs
+data/
+*.db
+*.sqlite
+*.sqlite3
+.vscode/
+.idea/
+.DS_Store

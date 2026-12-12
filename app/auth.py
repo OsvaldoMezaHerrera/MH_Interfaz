@@ -11,7 +11,7 @@ from urllib.parse import parse_qs
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from itsdangerous import BadData, BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from app.telegram_notifier import enviar_alerta_telegram
@@ -27,6 +27,19 @@ VALID_OPERATORS = ("Papá", "Osvaldo", "Hermano")
 
 MAX_FAILED_ATTEMPTS = 5
 RATE_LIMIT_WINDOW_SECONDS = 15 * 60  # 15 minutos
+
+SECURITY_HEADERS: dict[str, str] = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
+def apply_security_headers(response: Response) -> Response:
+    """Inyecta cabeceras HTTP de seguridad básicas en cualquier respuesta."""
+    for header_name, header_value in SECURITY_HEADERS.items():
+        response.headers.setdefault(header_name, header_value)
+    return response
 
 _FALLBACK_SECRET = secrets.token_urlsafe(48)
 _rate_lock = threading.Lock()
@@ -105,10 +118,21 @@ def get_client_ip(request: Request) -> str:
 
 
 def _is_https_request(request: Request) -> bool:
-    proto = (request.headers.get("x-forwarded-proto") or "").strip().lower()
-    if proto == "https":
+    """
+    Detecta si la petición llega por HTTPS directo o detrás de Cloudflare Tunnel
+    revisando request.url.scheme y X-Forwarded-Proto (más respaldo CF-Visitor).
+    """
+    if request.url.scheme.lower() == "https":
         return True
-    return request.url.scheme == "https"
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
+    if forwarded_proto == "https" or any(
+        part.strip() == "https" for part in forwarded_proto.split(",")
+    ):
+        return True
+    cf_visitor = request.headers.get("cf-visitor", "").lower().replace(" ", "")
+    if '"scheme":"https"' in cf_visitor:
+        return True
+    return False
 
 
 def is_api_or_fetch_request(request: Request) -> bool:
@@ -242,7 +266,7 @@ def _render_login_html(
         placeholder = f"{{{{SELECTED_{op.upper()}}}}}"
         content = content.replace(placeholder, "selected" if selected_operator == op else "")
 
-    return HTMLResponse(content=content, status_code=status_code)
+    return HTMLResponse(content=content, status_code=status_code, headers=SECURITY_HEADERS)
 
 
 async def _parse_login_payload(request: Request) -> tuple[str, str, str]:
@@ -362,16 +386,17 @@ async def procesar_login(request: Request):
     else:
         response = RedirectResponse(url="/", status_code=303)
 
+    is_secure = _is_https_request(request)
     response.set_cookie(
         key=COOKIE_NAME,
         value=token,
         max_age=SESSION_MAX_AGE_SECONDS,
         httponly=True,
         samesite="lax",
-        secure=_is_https_request(request),
+        secure=is_secure,
         path="/",
     )
-    return response
+    return apply_security_headers(response)
 
 
 @router.api_route("/logout", methods=["GET", "POST"])
@@ -384,5 +409,11 @@ def cerrar_sesion(request: Request):
             get_client_ip(request),
         )
     response = RedirectResponse(url="/login", status_code=303)
-    response.delete_cookie(key=COOKIE_NAME, path="/", samesite="lax")
-    return response
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+    )
+    return apply_security_headers(response)
