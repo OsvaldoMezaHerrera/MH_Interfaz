@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Métricas &amp; Finanzas — INTERNET MH</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background:#0b1220; min-height:100vh; }
+        .topbar-mh { background:#0f172a; border-bottom:1px solid #1e293b; color:#f8fafc; }
+        .brand-title { font-weight:700; font-size:1.05rem; }
+        .operator-badge { background:rgba(14,165,233,.16); color:#38bdf8; border:1px solid rgba(56,189,248,.35);
+            padding:.28rem .68rem; border-radius:.5rem; font-size:.8rem; font-weight:600; }
+        .subnav-mh { background:#111a2e; border-bottom:1px solid #1e293b; }
+        .nav-view-tabs { display:flex; overflow-x:auto; gap:.35rem; padding:.5rem 0; }
+        .nav-view-btn { color:#94a3b8; font-weight:600; font-size:.88rem; padding:.45rem .9rem; border-radius:.5rem;
+            white-space:nowrap; text-decoration:none; }
+        .nav-view-btn:hover { background:#1e293b; color:#f8fafc; }
+        .nav-view-btn.active { background:#38bdf8; color:#0b1220; }
+        .kpi-card { background:#111a2e; border:1px solid #1e293b; border-radius:.75rem; padding:.85rem 1rem; height:100%; }
+        .kpi-label { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:#94a3b8; font-weight:600; }
+        .kpi-value { font-size:1.55rem; font-weight:700; line-height:1.25; }
+        .kpi-sub { font-size:.78rem; color:#94a3b8; }
+        .panel { background:#111a2e; border:1px solid #1e293b; border-radius:.75rem; padding:1rem; }
+        .chart-wrap { position:relative; height:300px; }
+        #toast-box { position:fixed; right:1rem; bottom:1rem; z-index:2000; max-width:90vw; }
+    </style>
+</head>
+<body>
+    <header class="topbar-mh py-2 px-3">
+        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="brand-title">INTERNET MH — Métricas &amp; Finanzas</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="operator-badge">Operador: {{OPERATOR_NAME}}</span>
+                <form method="post" action="/logout" class="m-0"><button type="submit" class="btn btn-sm btn-outline-light">Cerrar sesión</button></form>
+            </div>
+        </div>
+    </header>
+    <nav class="subnav-mh px-3" aria-label="Vistas principales">
+        <div class="container-fluid"><div class="nav-view-tabs">
+            <a class="nav-view-btn" href="/">1. Red &amp; OLT</a>
+            <a class="nav-view-btn" href="/clients">2. Clientes &amp; Cobranza</a>
+            <a class="nav-view-btn active" href="/finance" aria-current="page">3. Métricas &amp; Finanzas</a>
+        </div></div>
+    </nav>
+
+    <main class="container-fluid px-3 px-lg-4 mt-3 mb-5">
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div>
+                <label class="form-label small mb-1" for="f-month">Mes</label>
+                <input type="month" class="form-control" id="f-month">
+            </div>
+            <button type="button" class="btn btn-outline-info" id="btn-simulate">Simular cierre</button>
+            <button type="button" class="btn btn-outline-warning" id="btn-close">Ejecutar cierre mensual</button>
+            <span id="source-badge" class="badge text-bg-secondary ms-auto"></span>
+        </div>
+
+        <div class="row g-2 g-md-3 mb-3">
+            <div class="col-6 col-xl"><div class="kpi-card"><div class="kpi-label">Pagados vs. No pagados</div>
+                <div class="kpi-value"><span class="text-success" id="k-paid">–</span> / <span class="text-warning" id="k-unpaid">–</span></div>
+                <div class="kpi-sub" id="k-active"></div></div></div>
+            <div class="col-6 col-xl"><div class="kpi-card"><div class="kpi-label">Clientes con adeudo</div>
+                <div class="kpi-value text-danger" id="k-debt">–</div><div class="kpi-sub">&gt;0 meses sin pagar</div></div></div>
+            <div class="col-6 col-xl"><div class="kpi-card"><div class="kpi-label">Estimado vs. Cobrado</div>
+                <div class="kpi-value"><span id="k-expected">–</span></div>
+                <div class="kpi-sub">Cobrado: <b class="text-success" id="k-collected">–</b> · Pendiente: <b id="k-pending">–</b></div></div></div>
+            <div class="col-6 col-xl"><div class="kpi-card"><div class="kpi-label">Costos totales del mes</div>
+                <div class="kpi-value text-warning" id="k-expenses">–</div><div class="kpi-sub" id="k-breakdown"></div></div></div>
+            <div class="col-12 col-xl"><div class="kpi-card"><div class="kpi-label">Ganancia / Pérdida neta</div>
+                <div class="kpi-value" id="k-net">–</div><div class="kpi-sub" id="k-net-sub"></div></div></div>
+        </div>
+
+        <div class="panel mb-3">
+            <h2 class="h6 mb-3">Evolución mensual (últimos 12 meses)</h2>
+            <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-4">
+                <div class="panel">
+                    <h2 class="h6 mb-3">Registrar gasto</h2>
+                    <form id="exp-form" autocomplete="off">
+                        <label class="form-label small" for="x-cat">Categoría</label>
+                        <select class="form-select mb-2" id="x-cat">
+                            <option value="ENLACE_INTERNET">Enlace de Internet (línea troncal)</option>
+                            <option value="MATERIAL">Material (fibra / ONUs / conectores)</option>
+                            <option value="MANTENIMIENTO">Mantenimiento</option>
+                            <option value="OTROS">Otros</option>
+                        </select>
+                        <label class="form-label small" for="x-desc">Descripción</label>
+                        <input class="form-control mb-2" id="x-desc" maxlength="200" required>
+                        <div class="row g-2">
+                            <div class="col-6"><label class="form-label small" for="x-amount">Monto ($)</label>
+                                <input type="number" class="form-control" id="x-amount" min="0.01" step="0.01" required></div>
+                            <div class="col-6"><label class="form-label small" for="x-date">Fecha</label>
+                                <input type="date" class="form-control" id="x-date"></div>
+                        </div>
+                        <button type="submit" class="btn btn-info w-100 mt-3 fw-bold">Guardar gasto</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-12 col-lg-8">
+                <div class="panel">
+                    <h2 class="h6 mb-3">Gastos del mes</h2>
+                    <div class="d-flex flex-wrap gap-2 mb-3" id="cat-badges"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th class="text-end">Monto</th><th>Por</th><th></th></tr></thead>
+                            <tbody id="exp-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal fade" id="closeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="close-title"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body" id="close-body"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div></div>
+    </div>
+    <div id="toast-box"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+    (function () {
+        'use strict';
+        const $ = (id) => document.getElementById(id);
+        const money = (n) => '$' + Number(n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const CAT_LABEL = {ENLACE_INTERNET: 'Enlace', MATERIAL: 'Material', MANTENIMIENTO: 'Mantenimiento', OTROS: 'Otros'};
+        let chart = null, MONTH = '';
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined && text !== null) e.textContent = String(text);
+            return e;
+        }
+        function toast(msg, ok) {
+            const t = el('div', 'alert shadow ' + (ok ? 'alert-success' : 'alert-danger'), msg);
+            $('toast-box').appendChild(t);
+            setTimeout(() => t.remove(), 4500);
+        }
+        async function api(url, opts) {
+            const r = await fetch(url, Object.assign({headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}}, opts || {}));
+            if (r.status === 401) { window.location.href = '/login'; throw new Error('Sesión expirada'); }
+            let data = {};
+            try { data = await r.json(); } catch (e) { /* sin cuerpo */ }
+            if (!r.ok) {
+                let d = data.detail;
+                if (Array.isArray(d)) d = d.map(x => x.msg).join('; ');
+                throw new Error(d || ('Error HTTP ' + r.status));
+            }
+            return data;
+        }
+
+        async function load() {
+            MONTH = $('f-month').value;
+            if (!MONTH) return;
+            try {
+                const d = await api('/api/finance/summary?month=' + encodeURIComponent(MONTH));
+                renderMetrics(d.metrics);
+                renderExpenses(d.expenses, d.metrics);
+                renderChart(d.history);
+            } catch (e) { toast(e.message, false); }
+        }
+
+        function renderMetrics(m) {
+            $('k-paid').textContent = m.paid_count;
+            $('k-unpaid').textContent = m.unpaid_count;
+            $('k-active').textContent = m.active_subscribers + ' clientes activos';
+            $('k-debt').textContent = m.delinquent_count;
+            $('k-expected').textContent = money(m.expected_income);
+            $('k-collected').textContent = money(m.collected_income);
+            $('k-pending').textContent = money(m.pending_balance);
+            $('k-expenses').textContent = money(m.total_expenses);
+            const c = m.expenses_by_category;
+            $('k-breakdown').textContent = 'Enlace ' + money(c.ENLACE_INTERNET) + ' · Material ' + money(c.MATERIAL);
+            const net = $('k-net');
+            net.textContent = money(m.actual_profit);
+            net.className = 'kpi-value ' + (m.actual_profit > 0 ? 'text-success' : (m.actual_profit < 0 ? 'text-danger' : ''));
+            const label = m.result === 'GANANCIA' ? '▲ Ganancia' : (m.result === 'PERDIDA' ? '▼ Pérdida' : 'Equilibrio');
+            $('k-net-sub').textContent = label + ' real · Estimada: ' + money(m.estimated_profit);
+            const b = $('source-badge');
+            b.textContent = m.closed ? 'Mes CERRADO' : 'En vivo';
+            b.className = 'badge ms-auto ' + (m.closed ? 'text-bg-secondary' : 'text-bg-success');
+        }
+
+        function renderExpenses(list, m) {
+            const badges = $('cat-badges');
+            badges.replaceChildren();
+            Object.keys(CAT_LABEL).forEach(k => {
+                badges.appendChild(el('span', 'badge text-bg-dark border', CAT_LABEL[k] + ': ' + money(m.expenses_by_category[k])));
+            });
+            const body = $('exp-body');
+            body.replaceChildren();
+            if (!list.length) {
+                const tr = el('tr'); const td = el('td', 'text-center text-muted py-3', 'Sin gastos registrados este mes.');
+                td.colSpan = 6; tr.appendChild(td); body.appendChild(tr); return;
+            }
+            list.forEach(e => {
+                const tr = el('tr');
+                tr.appendChild(el('td', 'text-nowrap', e.expense_date));
+                tr.appendChild(el('td', '', CAT_LABEL[e.category] || e.category));
+                tr.appendChild(el('td', '', e.description));
+                tr.appendChild(el('td', 'text-end fw-semibold', money(e.amount)));
+                tr.appendChild(el('td', 'small text-muted', e.created_by));
+                const td = el('td', 'text-end');
+                if (!m.closed) {
+                    const b = el('button', 'btn btn-sm btn-outline-danger', 'Anular');
+                    b.type = 'button';
+                    b.addEventListener('click', () => anular(e));
+                    td.appendChild(b);
+                }
+                tr.appendChild(td);
+                body.appendChild(tr);
+            });
+        }
+
+        function renderChart(h) {
+            const data = {
+                labels: h.map(x => x.month),
+                datasets: [
+                    {label: 'Ingresos cobrados', data: h.map(x => x.collected), backgroundColor: '#22c55e'},
+                    {label: 'Gastos totales', data: h.map(x => x.expenses), backgroundColor: '#f59e0b'},
+                    {label: 'Utilidad / Pérdida', data: h.map(x => x.net),
+                     backgroundColor: h.map(x => x.net >= 0 ? '#38bdf8' : '#ef4444')},
+                ],
+            };
+            if (chart) { chart.data = data; chart.update(); return; }
+            chart = new Chart($('chart'), {
+                type: 'bar', data,
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {legend: {labels: {color: '#cbd5e1'}}},
+                    scales: {x: {ticks: {color: '#94a3b8'}}, y: {ticks: {color: '#94a3b8'}, grid: {color: '#1e293b'}}},
+                },
+            });
+        }
+
+        async function anular(e) {
+            if (!confirm('¿Anular el gasto "' + e.description + '" por ' + money(e.amount) + '?')) return;
+            try {
+                await api('/api/finance/expenses/' + encodeURIComponent(e.id) + '/delete', {method: 'POST'});
+                toast('Gasto anulado. Notificación enviada a Telegram.', true);
+                load();
+            } catch (err) { toast(err.message, false); }
+        }
+
+        $('exp-form').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const body = {
+                billing_month: MONTH,
+                category: $('x-cat').value,
+                description: $('x-desc').value,
+                amount: parseFloat($('x-amount').value),
+                expense_date: $('x-date').value || null,
+            };
+            try {
+                await api('/api/finance/expenses', {method: 'POST', body: JSON.stringify(body)});
+                $('x-desc').value = ''; $('x-amount').value = '';
+                toast('Gasto registrado. Confirmación enviada a Telegram.', true);
+                load();
+            } catch (err) { toast(err.message, false); }
+        });
+
+        const closeModal = new bootstrap.Modal($('closeModal'));
+        function showClose(title, lines, cls) {
+            $('close-title').textContent = title;
+            const b = $('close-body'); b.replaceChildren();
+            lines.forEach(l => b.appendChild(el('p', cls || 'mb-1', l)));
+            closeModal.show();
+        }
+        function metricLines(m) {
+            return [
+                'Mes: ' + m.billing_month,
+                'Pagaron ' + m.paid_count + ' · No pagaron ' + m.unpaid_count + ' · Con adeudo ' + m.delinquent_count,
+                'Estimado ' + money(m.expected_income) + ' · Cobrado ' + money(m.collected_income),
+                'Gastos ' + money(m.total_expenses),
+                (m.actual_profit >= 0 ? 'Ganancia neta ' : 'Pérdida neta ') + money(m.actual_profit),
+            ];
+        }
+        $('btn-simulate').addEventListener('click', async () => {
+            try {
+                const r = await api('/api/finance/close-month', {method: 'POST', body: JSON.stringify({month: MONTH, dry_run: true})});
+                const lines = metricLines(r.metrics);
+                lines.push(r.already_closed ? 'Este mes YA está cerrado.' : 'Simulación: no se guardó nada.');
+                showClose('Simulación de cierre', lines);
+            } catch (e) { toast(e.message, false); }
+        });
+        $('btn-close').addEventListener('click', async () => {
+            if (!confirm('¿Ejecutar el cierre mensual de ' + MONTH + '? Quedará guardado y ya no se podrán editar sus gastos.')) return;
+            try {
+                const r = await api('/api/finance/close-month', {method: 'POST', body: JSON.stringify({month: MONTH, dry_run: false})});
+                const lines = metricLines(r.metrics);
+                lines.push(r.inserted ? 'Cierre guardado. Pagos nuevos generados: ' + r.new_payments : 'El mes ya estaba cerrado (sin cambios).');
+                showClose('Cierre mensual', lines);
+                load();
+            } catch (e) { toast(e.message, false); }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            $('f-month').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            $('x-date').value = now.toISOString().slice(0, 10);
+            $('f-month').addEventListener('change', load);
+            load();
+        });
+    })();
+    </script>
+</body>
+</html>

@@ -16,6 +16,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
+from app.log_buffer import install_memory_log_handler, memory_log_handler  # noqa: E402
+
+install_memory_log_handler()
 logger = logging.getLogger("isp_monitor.main")
 
 from app.auth import (  # noqa: E402
@@ -32,6 +35,11 @@ from app.sync_service import (  # noqa: E402
 )
 from app.telegram_notifier import enviar_alerta_telegram  # noqa: E402
 from app.zones_router import router as zones_router  # noqa: E402
+from app.clients_router import router as clients_router  # noqa: E402
+from app.finance_router import router as finance_router  # noqa: E402
+from app.finance_service import close_month_and_rollover  # noqa: E402
+from app.billing_service import current_billing_month, ensure_current_month_payments  # noqa: E402
+from app.telegram_worker import procesar_actualizaciones_telegram  # noqa: E402
 
 IP_OLT = os.getenv("OLT_HOST", "192.168.8.200")
 USER_OLT = os.getenv("OLT_USER", "admin")
@@ -85,6 +93,39 @@ async def lifespan(application: FastAPI):
         id="respaldo_diario_03am",
         replace_existing=True,
     )
+    scheduler.add_job(
+        procesar_actualizaciones_telegram,
+        "interval",
+        seconds=10,
+        id="telegram_callbacks",
+        max_instances=1,
+        coalesce=True,
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        lambda: ensure_current_month_payments(current_billing_month()),
+        "cron",
+        day=1,
+        hour=0,
+        minute=1,
+        id="generar_pagos_mes",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        lambda: ensure_current_month_payments(current_billing_month()),
+        "date",
+        id="generar_pagos_inicio",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        close_month_and_rollover,
+        "cron",
+        day=1,
+        hour=0,
+        minute=5,
+        id="cierre_mensual",
+        replace_existing=True,
+    )
     scheduler.start()
     logger.info("APScheduler iniciado (monitoreo 5m, salud 5m, respaldo diario 03:00).")
 
@@ -103,6 +144,8 @@ if os.path.exists("static"):
 
 app.include_router(auth_router)
 app.include_router(zones_router)
+app.include_router(clients_router)
+app.include_router(finance_router)
 
 _PUBLIC_EXACT_PATHS = frozenset({"/login", "/logout"})
 
@@ -139,9 +182,39 @@ def cargar_interfaz(request: Request):
     return HTMLResponse(content="<h1>Error: Archivo de interfaz no encontrado</h1>", status_code=404)
 
 
+@app.get("/clients", response_class=HTMLResponse)
+def cargar_clientes(request: Request):
+    session = getattr(request.state, "session", None) or {}
+    operador = str(session.get("operator") or "Desconocido")
+    if os.path.exists("templates/clients.html"):
+        with open("templates/clients.html", "r", encoding="utf-8") as f:
+            contenido = f.read()
+        contenido = contenido.replace("{{OPERATOR_NAME}}", html.escape(operador))
+        return HTMLResponse(content=contenido, status_code=200)
+    return HTMLResponse(content="<h1>Error: Archivo de interfaz no encontrado</h1>", status_code=404)
+
+
+@app.get("/finance", response_class=HTMLResponse)
+def cargar_finanzas(request: Request):
+    session = getattr(request.state, "session", None) or {}
+    operador = str(session.get("operator") or "Desconocido")
+    if os.path.exists("templates/finance.html"):
+        with open("templates/finance.html", "r", encoding="utf-8") as f:
+            contenido = f.read()
+        contenido = contenido.replace("{{OPERATOR_NAME}}", html.escape(operador))
+        return HTMLResponse(content=contenido, status_code=200)
+    return HTMLResponse(content="<h1>Error: Archivo de interfaz no encontrado</h1>", status_code=404)
+
+
 @app.get("/api/health")
 def obtener_salud_sistema():
     return evaluate_system_health()
+
+
+@app.get("/api/logs")
+def obtener_logs_recientes(limit: int = 50):
+    safe_limit = max(1, min(limit, 200))
+    return {"ok": True, "lines": memory_log_handler.tail(safe_limit)}
 
 
 @app.get("/api/redes")

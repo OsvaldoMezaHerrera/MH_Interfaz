@@ -240,6 +240,9 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-light border-secondary" id="btn-open-logs">
+                        Ver Logs
+                    </button>
                     <span class="operator-badge" id="active-operator">Operador: {{OPERATOR_NAME}}</span>
                     <form method="post" action="/logout" class="m-0">
                         <button type="submit" class="btn btn-sm btn-outline-light">Cerrar sesión</button>
@@ -507,6 +510,25 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ver Logs Recientes (/api/logs) -->
+    <div class="modal fade" id="modalLogs" tabindex="-1" aria-labelledby="modalLogsLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-bold" id="modalLogsLabel">Últimas 50 líneas de log</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body bg-dark text-light p-2">
+                    <pre id="logs-pre" class="mb-0 small" style="white-space: pre-wrap; word-break: break-word; font-size: 0.78rem;">Cargando...</pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-refresh-logs">Actualizar</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
             </div>
         </div>
     </div>
@@ -1277,6 +1299,8 @@
             document.querySelectorAll('.nav-view-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const target = btn.getAttribute('data-target');
+                    if (target === 'view-cobranza') { window.location.href = '/clients'; return; }
+                    if (target === 'view-finanzas') { window.location.href = '/finance'; return; }
                     if (target) cambiarVistaActiva(target);
                 });
             });
@@ -1287,6 +1311,28 @@
             // Botones principales de barra de acciones
             document.getElementById('btn-refresh-all').addEventListener('click', () => refrescarTodo(true));
             document.getElementById('btn-open-new-zone').addEventListener('click', abrirModalNuevaZona);
+
+            const logsModalEl = document.getElementById('modalLogs');
+            const logsModal = logsModalEl ? new bootstrap.Modal(logsModalEl) : null;
+            async function cargarLogs() {
+                const pre = document.getElementById('logs-pre');
+                if (!pre) return;
+                pre.textContent = 'Cargando...';
+                try {
+                    const resp = await fetch('/api/logs', { headers: { 'Accept': 'application/json' } });
+                    if (resp.status === 401) { window.location.href = '/login'; return; }
+                    const data = await resp.json();
+                    pre.textContent = (data.lines && data.lines.length) ? data.lines.join('\n') : 'Sin registros aún.';
+                } catch (err) {
+                    pre.textContent = 'Error al consultar /api/logs: ' + (err && err.message ? err.message : 'desconocido');
+                }
+            }
+            const btnOpenLogs = document.getElementById('btn-open-logs');
+            if (btnOpenLogs && logsModal) {
+                btnOpenLogs.addEventListener('click', () => { logsModal.show(); cargarLogs(); });
+            }
+            const btnRefreshLogs = document.getElementById('btn-refresh-logs');
+            if (btnRefreshLogs) btnRefreshLogs.addEventListener('click', cargarLogs);
 
             // Filtros combinables en tiempo real
             document.getElementById('filter-search').addEventListener('input', renderizarTablaYContadores);

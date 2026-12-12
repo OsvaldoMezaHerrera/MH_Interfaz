@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clientes &amp; Cobranza — INTERNET MH</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root { --mh-navy:#0f172a; --mh-bg:#f1f5f9; }
+        body { background:var(--mh-bg); color:#0f172a; min-height:100vh; }
+        .topbar-mh { background:var(--mh-navy); color:#f8fafc; border-bottom:1px solid #1e293b; }
+        .brand-title { font-weight:700; font-size:1.05rem; }
+        .operator-badge { background:rgba(14,165,233,.16); color:#38bdf8; border:1px solid rgba(56,189,248,.35);
+            padding:.28rem .68rem; border-radius:.5rem; font-size:.8rem; font-weight:600; }
+        .subnav-mh { background:#fff; border-bottom:1px solid #e2e8f0; }
+        .nav-view-tabs { display:flex; overflow-x:auto; gap:.35rem; padding:.5rem 0; }
+        .nav-view-btn { border:1px solid transparent; background:transparent; color:#475569; font-weight:600;
+            font-size:.88rem; padding:.45rem .9rem; border-radius:.5rem; white-space:nowrap; text-decoration:none; }
+        .nav-view-btn:hover { background:#f1f5f9; color:#0f172a; }
+        .nav-view-btn.active { background:#0f172a; color:#fff; }
+        .kpi-card { border:1px solid #e2e8f0; border-radius:.75rem; background:#fff; padding:.85rem 1rem; height:100%; }
+        .kpi-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:#64748b; font-weight:600; }
+        .kpi-value { font-size:1.7rem; font-weight:700; line-height:1.2; }
+        .day-header { font-weight:700; color:#334155; margin:1.2rem 0 .5rem; font-size:.95rem; }
+        .client-card { background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; padding:.8rem 1rem; }
+        .client-card.paid { border-left:5px solid #16a34a; }
+        .client-card.unpaid { border-left:5px solid #dc2626; }
+        .client-card.suspended { opacity:.75; }
+        .zone-badge { color:#fff; font-size:.72rem; font-weight:600; padding:.2rem .55rem; border-radius:999px; }
+        .btn-pay { min-width:130px; font-weight:700; padding:.55rem 1rem; }
+        #toast-box { position:fixed; right:1rem; bottom:1rem; z-index:2000; max-width:90vw; }
+    </style>
+</head>
+<body>
+    <header class="topbar-mh py-2 px-3">
+        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="brand-title">INTERNET MH — Clientes &amp; Cobranza</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="operator-badge">Operador: {{OPERATOR_NAME}}</span>
+                <form method="post" action="/logout" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-light">Cerrar sesión</button>
+                </form>
+            </div>
+        </div>
+    </header>
+    <nav class="subnav-mh px-3" aria-label="Vistas principales">
+        <div class="container-fluid"><div class="nav-view-tabs">
+            <a class="nav-view-btn" href="/">1. Red &amp; OLT</a>
+            <a class="nav-view-btn active" href="/clients" aria-current="page">2. Clientes &amp; Cobranza</a>
+            <a class="nav-view-btn" href="/finance">3. Métricas &amp; Finanzas</a>
+        </div></div>
+    </nav>
+
+    <main class="container-fluid px-3 px-lg-4 mt-3 mb-5">
+        <div class="d-flex justify-content-end mb-2">
+            <button type="button" class="btn btn-success fw-bold" id="btn-new-client">+ Registrar Cliente</button>
+        </div>
+        <div class="row g-2 g-md-3 mb-3">
+            <div class="col-6 col-lg-3"><div class="kpi-card"><div class="kpi-label">Total clientes</div><div class="kpi-value" id="kpi-total">–</div></div></div>
+            <div class="col-6 col-lg-3"><div class="kpi-card"><div class="kpi-label">Pagados este mes</div><div class="kpi-value text-success" id="kpi-paid">–</div></div></div>
+            <div class="col-6 col-lg-3"><div class="kpi-card"><div class="kpi-label">Pendientes este mes</div><div class="kpi-value text-warning" id="kpi-pending">–</div></div></div>
+            <div class="col-6 col-lg-3"><div class="kpi-card"><div class="kpi-label">Con adeudo (&gt;0 meses)</div><div class="kpi-value text-danger" id="kpi-debt">–</div></div></div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+            <div class="row g-2">
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small mb-1" for="f-month">Mes</label>
+                    <input type="month" class="form-control" id="f-month">
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small mb-1" for="f-zone">Zona</label>
+                    <select class="form-select" id="f-zone"><option value="">Todas</option></select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small mb-1" for="f-status">Estado de pago</label>
+                    <select class="form-select" id="f-status">
+                        <option value="">Todos</option>
+                        <option value="paid">Pagados</option>
+                        <option value="unpaid">No pagados</option>
+                        <option value="debt">Con adeudo</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small mb-1" for="f-day">Día de corte</label>
+                    <select class="form-select" id="f-day"><option value="">Todos</option></select>
+                </div>
+                <div class="col-12 col-xl-4">
+                    <label class="form-label small mb-1" for="f-search">Buscar</label>
+                    <input type="search" class="form-control" id="f-search" placeholder="Nombre, teléfono u ONU" autocomplete="off">
+                </div>
+            </div>
+        </div></div>
+
+        <div id="list-box"></div>
+    </main>
+
+    <!-- Modal: registrar pago -->
+    <div class="modal fade" id="payModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Registrar pago</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <p class="mb-2 fw-semibold" id="pay-name"></p>
+                <label class="form-label small" for="pay-amount">Monto pagado ($)</label>
+                <input type="number" min="0" step="0.01" class="form-control mb-2" id="pay-amount">
+                <label class="form-label small" for="pay-method">Método de pago</label>
+                <select class="form-select" id="pay-method">
+                    <option>Efectivo</option><option>Transferencia</option><option>Otro</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" id="pay-confirm">Marcar pagado</button>
+            </div>
+        </div></div>
+    </div>
+
+    <!-- Modal: editar cliente -->
+    <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Editar cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="form-label small" for="e-name">Nombre</label>
+                    <input class="form-control" id="e-name" maxlength="120"></div>
+                <div class="mb-2"><label class="form-label small" for="e-phone">Teléfono</label>
+                    <input class="form-control" id="e-phone" maxlength="30" inputmode="tel"></div>
+                <div class="mb-2"><label class="form-label small" for="e-address">Referencia de domicilio</label>
+                    <input class="form-control" id="e-address" maxlength="300"></div>
+                <div class="row g-2">
+                    <div class="col-4"><label class="form-label small" for="e-day">Día de pago</label>
+                        <input type="number" min="1" max="31" class="form-control" id="e-day"></div>
+                    <div class="col-4"><label class="form-label small" for="e-fee">Tarifa ($)</label>
+                        <input type="number" min="0" step="0.01" class="form-control" id="e-fee"></div>
+                    <div class="col-4"><label class="form-label small" for="e-status">Estado</label>
+                        <select class="form-select" id="e-status"><option>ACTIVO</option><option>SUSPENDIDO</option></select></div>
+                </div>
+                <div class="text-danger small mt-2" id="e-error"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="e-save">Guardar</button>
+            </div>
+        </div></div>
+    </div>
+
+    <!-- Modal: registrar cliente -->
+    <div class="modal fade" id="newModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Registrar cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-12"><label class="form-label small" for="n-name">Nombre completo *</label>
+                        <input class="form-control" id="n-name" maxlength="120" required></div>
+                    <div class="col-12 col-md-6"><label class="form-label small" for="n-phone">Teléfono</label>
+                        <input class="form-control" id="n-phone" maxlength="30" inputmode="tel"></div>
+                    <div class="col-12 col-md-6"><label class="form-label small" for="n-zone">Zona / Etiqueta *</label>
+                        <select class="form-select" id="n-zone"></select></div>
+                    <div class="col-12"><label class="form-label small" for="n-address">Referencia / Domicilio</label>
+                        <input class="form-control" id="n-address" maxlength="300"></div>
+                    <div class="col-12 col-md-6"><label class="form-label small" for="n-onu-sel">ONU detectada en OLT</label>
+                        <select class="form-select" id="n-onu-sel"></select>
+                        <label class="form-label small mt-2" for="n-onu">Código ONU * (o escríbelo manualmente)</label>
+                        <input class="form-control" id="n-onu" maxlength="60" placeholder="GPON0/1:1"></div>
+                    <div class="col-12 col-md-6"><label class="form-label small" for="n-pppoe-sel">Sesión PPPoE en MikroTik</label>
+                        <select class="form-select" id="n-pppoe-sel"></select>
+                        <label class="form-label small mt-2" for="n-pppoe">Usuario PPPoE (opcional)</label>
+                        <input class="form-control" id="n-pppoe" maxlength="80"></div>
+                    <div class="col-6"><label class="form-label small" for="n-day">Día de pago (1–31) *</label>
+                        <input type="number" min="1" max="31" value="1" class="form-control" id="n-day"></div>
+                    <div class="col-6"><label class="form-label small" for="n-fee">Mensualidad ($) *</label>
+                        <input type="number" min="0" step="0.01" value="300" class="form-control" id="n-fee"></div>
+                </div>
+                <div class="text-warning small mt-2" id="n-warn"></div>
+                <div class="text-danger small mt-2" id="n-error"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" id="n-save">Guardar cliente</button>
+            </div>
+        </div></div>
+    </div>
+
+    <div id="toast-box"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    (function () {
+        'use strict';
+        let CLIENTS = [];
+        let MONTH = '';
+        let payTarget = null, editTarget = null;
+
+        const $ = (id) => document.getElementById(id);
+        const money = (n) => '$' + Number(n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        function sanitizeHex(c) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#6c757d'; }
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined && text !== null) e.textContent = String(text);
+            return e;
+        }
+
+        function toast(msg, ok) {
+            const t = el('div', 'alert shadow ' + (ok ? 'alert-success' : 'alert-danger'), msg);
+            $('toast-box').appendChild(t);
+            setTimeout(() => t.remove(), 4500);
+        }
+
+        async function api(url, opts) {
+            const r = await fetch(url, Object.assign({headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}}, opts || {}));
+            if (r.status === 401) { window.location.href = '/login'; throw new Error('Sesión expirada'); }
+            let data = {};
+            try { data = await r.json(); } catch (e) { /* sin cuerpo */ }
+            if (!r.ok) {
+                let d = data.detail;
+                if (Array.isArray(d)) d = d.map(x => x.msg).join('; ');
+                throw new Error(d || ('Error HTTP ' + r.status));
+            }
+            return data;
+        }
+
+        async function load() {
+            MONTH = $('f-month').value;
+            try {
+                const d = await api('/api/clients?month=' + encodeURIComponent(MONTH));
+                CLIENTS = d.clients || [];
+                refreshFilters();
+                render();
+            } catch (e) { toast(e.message, false); }
+        }
+
+        function refreshFilters() {
+            const zSel = $('f-zone'), prev = zSel.value;
+            const zones = new Map();
+            CLIENTS.forEach(c => zones.set(c.zone_id, c.zone_name));
+            while (zSel.options.length > 1) zSel.remove(1);
+            [...zones.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([id, n]) => {
+                const o = document.createElement('option'); o.value = id; o.textContent = n; zSel.appendChild(o);
+            });
+            zSel.value = zones.has(prev) ? prev : '';
+            const dSel = $('f-day'), prevD = dSel.value;
+            const days = [...new Set(CLIENTS.map(c => c.billing_day))].sort((a, b) => a - b);
+            while (dSel.options.length > 1) dSel.remove(1);
+            days.forEach(d => { const o = document.createElement('option'); o.value = String(d); o.textContent = 'Día ' + d; dSel.appendChild(o); });
+            dSel.value = days.map(String).includes(prevD) ? prevD : '';
+        }
+
+        function isPaid(c) { return !!(c.payment && c.payment.is_paid); }
+
+        function render() {
+            const active = CLIENTS.filter(c => c.status === 'ACTIVO');
+            $('kpi-total').textContent = CLIENTS.length;
+            $('kpi-paid').textContent = active.filter(isPaid).length;
+            $('kpi-pending').textContent = active.filter(c => !isPaid(c)).length;
+            $('kpi-debt').textContent = CLIENTS.filter(c => c.unpaid_months_count > 0).length;
+
+            const z = $('f-zone').value, st = $('f-status').value, day = $('f-day').value;
+            const q = $('f-search').value.trim().toLowerCase();
+            const rows = CLIENTS.filter(c => {
+                if (z && c.zone_id !== z) return false;
+                if (day && String(c.billing_day) !== day) return false;
+                if (st === 'paid' && !isPaid(c)) return false;
+                if (st === 'unpaid' && isPaid(c)) return false;
+                if (st === 'debt' && c.unpaid_months_count <= 0) return false;
+                if (q && !((c.full_name + ' ' + c.phone + ' ' + c.onu_code).toLowerCase().includes(q))) return false;
+                return true;
+            });
+
+            const box = $('list-box');
+            box.replaceChildren();
+            if (!rows.length) { box.appendChild(el('div', 'text-center text-muted py-5', 'Sin clientes para los filtros seleccionados.')); return; }
+
+            let lastDay = null, grid = null;
+            rows.forEach(c => {
+                if (c.billing_day !== lastDay) {
+                    lastDay = c.billing_day;
+                    box.appendChild(el('div', 'day-header', 'Día de pago: ' + c.billing_day));
+                    grid = el('div', 'row g-2');
+                    box.appendChild(grid);
+                }
+                const col = el('div', 'col-12 col-xl-6');
+                col.appendChild(card(c));
+                grid.appendChild(col);
+            });
+        }
+
+        function debtBadge(c) {
+            const n = c.unpaid_months_count;
+            if (n === 0) return el('span', 'badge text-bg-success', '0 meses');
+            if (n === 1) return el('span', 'badge text-bg-warning', '1 mes · ' + money(c.total_debt_amount));
+            return el('span', 'badge text-bg-danger', n + ' meses · ' + money(c.total_debt_amount));
+        }
+
+        function card(c) {
+            const paid = isPaid(c);
+            const box = el('div', 'client-card ' + (paid ? 'paid' : 'unpaid') + (c.status !== 'ACTIVO' ? ' suspended' : ''));
+            const top = el('div', 'd-flex justify-content-between align-items-start gap-2');
+            const info = el('div');
+            info.appendChild(el('div', 'fw-bold', c.full_name));
+            const meta = el('div', 'small text-muted d-flex flex-wrap gap-2 align-items-center mt-1');
+            const zb = el('span', 'zone-badge', c.zone_name);
+            zb.style.backgroundColor = sanitizeHex(c.zone_color);
+            meta.appendChild(zb);
+            meta.appendChild(el('span', '', 'Día ' + c.billing_day));
+            meta.appendChild(el('span', 'fw-semibold', money(c.monthly_fee)));
+            if (c.status !== 'ACTIVO') meta.appendChild(el('span', 'badge text-bg-secondary', c.status));
+            if (c.phone) meta.appendChild(el('span', '', '📞 ' + c.phone));
+            info.appendChild(meta);
+            top.appendChild(info);
+            top.appendChild(debtBadge(c));
+            box.appendChild(top);
+
+            const bottom = el('div', 'd-flex justify-content-between align-items-center mt-2 gap-2');
+            const btn = el('button', 'btn btn-pay ' + (paid ? 'btn-success' : 'btn-outline-danger'), paid ? '✔ Pagado' : '✖ No pagado');
+            btn.type = 'button';
+            btn.addEventListener('click', () => onTogglePay(c, btn));
+            const edit = el('button', 'btn btn-outline-secondary btn-sm', '✏️ Editar');
+            edit.type = 'button';
+            edit.addEventListener('click', () => openEdit(c));
+            bottom.appendChild(btn);
+            if (paid && c.payment.payment_method) bottom.appendChild(el('span', 'small text-muted', c.payment.payment_method));
+            bottom.appendChild(edit);
+            box.appendChild(bottom);
+            return box;
+        }
+
+        async function sendToggle(c, body, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                await api('/api/clients/' + encodeURIComponent(c.subscriber_id) + '/toggle-payment',
+                    {method: 'POST', body: JSON.stringify(Object.assign({billing_month: MONTH}, body))});
+                toast('Pago actualizado. Confirmación enviada a Telegram.', true);
+                await load();
+            } catch (e) { toast(e.message, false); if (btn) btn.disabled = false; }
+        }
+
+        const payModal = new bootstrap.Modal($('payModal'));
+        const editModal = new bootstrap.Modal($('editModal'));
+
+        function onTogglePay(c, btn) {
+            if (isPaid(c)) {
+                if (confirm('¿Marcar como NO pagado a ' + c.full_name + ' (' + MONTH + ')?')) sendToggle(c, {is_paid: false}, btn);
+                return;
+            }
+            payTarget = c;
+            $('pay-name').textContent = c.full_name + ' — ' + MONTH;
+            $('pay-amount').value = c.payment ? c.payment.amount_due : c.monthly_fee;
+            $('pay-method').value = 'Efectivo';
+            payModal.show();
+        }
+
+        $('pay-confirm').addEventListener('click', async () => {
+            if (!payTarget) return;
+            const amt = parseFloat($('pay-amount').value);
+            if (isNaN(amt) || amt < 0) { toast('Monto inválido', false); return; }
+            const c = payTarget; payTarget = null;
+            payModal.hide();
+            await sendToggle(c, {is_paid: true, amount_paid: amt, payment_method: $('pay-method').value}, null);
+        });
+
+        function openEdit(c) {
+            editTarget = c;
+            $('e-name').value = c.full_name;
+            $('e-phone').value = c.phone || '';
+            $('e-address').value = c.address_notes || '';
+            $('e-day').value = c.billing_day;
+            $('e-fee').value = c.monthly_fee;
+            $('e-status').value = c.status === 'SUSPENDIDO' ? 'SUSPENDIDO' : 'ACTIVO';
+            $('e-error').textContent = '';
+            editModal.show();
+        }
+
+        $('e-save').addEventListener('click', async () => {
+            if (!editTarget) return;
+            const c = editTarget;
+            const body = {
+                full_name: $('e-name').value,
+                phone: $('e-phone').value,
+                address_notes: $('e-address').value,
+                billing_day: parseInt($('e-day').value, 10),
+                monthly_fee: parseFloat($('e-fee').value),
+                status: $('e-status').value,
+            };
+            if (isNaN(body.billing_day)) delete body.billing_day;
+            if (isNaN(body.monthly_fee)) delete body.monthly_fee;
+            try {
+                await api('/api/clients/' + encodeURIComponent(c.subscriber_id), {method: 'PATCH', body: JSON.stringify(body)});
+                editModal.hide();
+                toast('Cliente actualizado. Confirmación enviada a Telegram.', true);
+                await load();
+            } catch (e) { $('e-error').textContent = e.message; }
+        });
+
+        /* ---------- Registrar cliente ---------- */
+        const newModal = new bootstrap.Modal($('newModal'));
+        function fillSelect(sel, placeholder, items) {
+            sel.replaceChildren();
+            const o0 = document.createElement('option'); o0.value = ''; o0.textContent = placeholder; sel.appendChild(o0);
+            items.forEach(i => {
+                const o = document.createElement('option');
+                o.value = i.value; o.textContent = i.label; o.disabled = !!i.disabled;
+                sel.appendChild(o);
+            });
+        }
+        async function openNew() {
+            ['n-name', 'n-phone', 'n-address', 'n-onu', 'n-pppoe'].forEach(i => { $(i).value = ''; });
+            $('n-day').value = 1; $('n-fee').value = 300;
+            $('n-error').textContent = ''; $('n-warn').textContent = 'Consultando OLT y MikroTik...';
+            fillSelect($('n-onu-sel'), 'Cargando...', []); fillSelect($('n-pppoe-sel'), 'Cargando...', []);
+            newModal.show();
+            try {
+                const z = await api('/api/zones');
+                const zs = $('n-zone'); zs.replaceChildren();
+                (z.zones || []).forEach(x => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; zs.appendChild(o); });
+            } catch (e) { $('n-error').textContent = e.message; }
+            try {
+                const n = await api('/api/clients/available-networks');
+                fillSelect($('n-onu-sel'), '— Elegir ONU libre —', n.onus.map(o => ({
+                    value: o.onu_code,
+                    label: (o.assigned ? '🔒 ' : '🟢 ') + o.onu_code + (o.description ? ' · ' + o.description : '') + (o.assigned ? ' (asignada a ' + o.assigned_to + ')' : ''),
+                    disabled: o.assigned,
+                })));
+                fillSelect($('n-pppoe-sel'), '— Elegir sesión PPPoE libre —', n.pppoe.map(p => ({
+                    value: p.username,
+                    label: (p.assigned ? '🔒 ' : '🟢 ') + p.username + (p.ip ? ' · ' + p.ip : '') + (p.assigned ? ' (asignada a ' + p.assigned_to + ')' : ''),
+                    disabled: p.assigned,
+                })));
+                $('n-warn').textContent = (n.warnings || []).join(' ');
+            } catch (e) {
+                fillSelect($('n-onu-sel'), 'No disponible', []); fillSelect($('n-pppoe-sel'), 'No disponible', []);
+                $('n-warn').textContent = 'No se pudo consultar la red: ' + e.message + ' Puedes escribir los datos manualmente.';
+            }
+        }
+        $('btn-new-client').addEventListener('click', openNew);
+        $('n-onu-sel').addEventListener('change', () => { if ($('n-onu-sel').value) $('n-onu').value = $('n-onu-sel').value; });
+        $('n-pppoe-sel').addEventListener('change', () => { if ($('n-pppoe-sel').value) $('n-pppoe').value = $('n-pppoe-sel').value; });
+        $('n-save').addEventListener('click', async () => {
+            const body = {
+                full_name: $('n-name').value, phone: $('n-phone').value, address_notes: $('n-address').value,
+                zone_id: $('n-zone').value, onu_code: $('n-onu').value.trim(), pppoe_username: $('n-pppoe').value.trim() || null,
+                billing_day: parseInt($('n-day').value, 10), monthly_fee: parseFloat($('n-fee').value),
+            };
+            if (!body.full_name.trim()) { $('n-error').textContent = 'El nombre es obligatorio.'; return; }
+            if (!body.onu_code) { $('n-error').textContent = 'Indica la ONU asignada.'; return; }
+            if (isNaN(body.billing_day) || isNaN(body.monthly_fee)) { $('n-error').textContent = 'Día de pago y mensualidad son obligatorios.'; return; }
+            $('n-save').disabled = true;
+            try {
+                await api('/api/clients', {method: 'POST', body: JSON.stringify(body)});
+                newModal.hide();
+                toast('Cliente registrado. Confirmación enviada a Telegram.', true);
+                await load();
+            } catch (e) { $('n-error').textContent = e.message; }
+            $('n-save').disabled = false;
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            $('f-month').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            $('f-month').addEventListener('change', () => { if ($('f-month').value) load(); });
+            ['f-zone', 'f-status', 'f-day'].forEach(i => $(i).addEventListener('change', render));
+            $('f-search').addEventListener('input', render);
+            load();
+        });
+    })();
+    </script>
+</body>
+</html>

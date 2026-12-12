@@ -13,6 +13,24 @@
   - Gestión protegida de etiquetas de zona (`app/zones_router.py`): `GET /api/zones`, `POST /api/zones` (validación anti-duplicados y formato hexadecimal) y `PATCH /api/subscribers/{subscriber_id}/zone` con límite de 5 ediciones/minuto por sesión, registro en `audit_logs` (`actor_label`, `old_value`, `new_value`) y notificación con botones inline `✅ Confirmar` / `↩️ Revertir cambio` por Telegram (`app/telegram_notifier.py`).
   - Dashboard Técnico renovado (`templates/dashboard.html` y `app/main.py`): navegación superior entre las 3 vistas (`1. Red & OLT`, `2. Clientes & Cobranza`, `3. Métricas & Finanzas`), contadores rápidos en vivo (`Total visibles`, `Online`, `Offline`, `Señal baja`), filtros combinables en tiempo real (zona, estado, potencia crítica `< -27 dBm` y buscador), columna `Zona` con badge de color + selector inline, modal `+ Nueva Zona` y blindaje estricto contra XSS (`textContent`, `escapeHtml`, `sanitizeHexColor`, cero `.innerHTML` dinámico).
 
+- **Fase 3 completada y verificada:**
+  - `app/billing_service.py`: `ensure_current_month_payments(billing_month)` idempotente (`ON CONFLICT (subscriber_id, billing_month) DO NOTHING`); se ejecuta al arrancar, al listar el mes corriente y el día 1 a las 00:01.
+  - `app/clients_router.py`: `GET /api/clients` (vista `v_subscriber_debt_summary` + pago del mes, orden `billing_day` → nombre), `PATCH /api/clients/{id}` y `POST /api/clients/{id}/toggle-payment`, con candado de 5 modificaciones/min por sesión (HTTP 429 + alerta 🚨 Telegram) y registro en `audit_logs` (`old_value`/`new_value`).
+  - `app/telegram_worker.py` (APScheduler, 10 s, `getUpdates` con offset en memoria, solo chat autorizado): `confirm:<token>` → `CONFIRMADO`; `revert:<token>` → restaura `old_value` en `subscribers`/`monthly_payments`, `REVERTIDO` + `reverted_at`. También revierte cambios de zona.
+  - `templates/clients.html` (`/clients`): tarjetas resumen, filtros (mes, zona, estado de pago, día de corte, búsqueda), agrupado por día de pago, badges de adeudo, botón Pagado/No pagado y modal de edición; sin `innerHTML` dinámico (XSS).
+  - Verificado con un suscriptor de prueba (soft-deleted después): pago, edición, reversión y 429.
+
+- **Fase 4 completada y verificada:**
+  - `app/finance_service.py`: `get_monthly_metrics` (en vivo o desde `monthly_closures`), serie de 12 meses y `close_month_and_rollover` (idempotente con `ON CONFLICT (billing_month) DO NOTHING`, soporta simulación, genera pagos del mes corriente sin borrar adeudos y envía resumen a Telegram). Programado en APScheduler el día 1 a las 00:05.
+  - `app/finance_router.py`: `GET /api/finance/summary`, `POST /api/finance/expenses`, `POST /api/finance/expenses/{id}/delete` (soft delete), `POST /api/finance/close-month` (`dry_run` por defecto). Gastos con auditoría, Telegram con ✅/↩️ y candado de 5 cambios/min; meses cerrados no admiten gastos nuevos ni anulaciones.
+  - `app/telegram_worker.py`: Revertir un gasto nuevo hace soft delete; revertir una anulación lo restaura.
+  - `templates/finance.html` (`/finance`, tema oscuro, Chart.js) y pestaña 3 habilitada en las tres vistas.
+  - Cierre real: solo meses terminados; el cierre agrupa MANTENIMIENTO + OTROS en `other_expenses_cost`.
+
+- **Ajuste previo a Fase 5:**
+  - `+ Registrar Cliente` (`/clients`): `POST /api/clients` (alta + pago del mes + auditoría + Telegram con Revertir = soft delete) y `GET /api/clients/available-networks` (ONUs de la OLT y PPPoE de MikroTik, marcando asignadas). ONU manual permitida; ONU/PPPoE duplicados devuelven 409.
+  - `app/olt_scraper.py`: corregido el envío del formulario de login de la OLT (`POST /action/main.html` con `user`, `pass`, `who=100`, `Referer` y `User-Agent`), cierre de sesión limpio y soporte multi-PON; lectura verificada en vivo de 96 ONUs y 96 potencias ópticas en `192.168.8.200`.
+  - `app/log_buffer.py`, `GET /api/logs` y botón `Ver Logs` en `templates/dashboard.html`: últimas 50 líneas de log en memoria con secretos redactados.
+
 ## Siguiente Paso Inmediato
-1. Verificar credenciales locales de OLT (`OLT_PASSWORD`) y MikroTik (`MIKROTIK_PASSWORD`) en `.env` cuando se opere en la LAN para lectura en vivo de ONUs y sesiones PPPoE.
-2. Iniciar **Fase 3**: Dashboard de Clientes y Cobranza Mensual (`subscribers` + `monthly_payments`), ordenamiento por día de pago (`billing_day`), interruptor Pagado/No pagado, vista automática de adeudos (`v_subscriber_debt_summary`) y flujo completo de confirmación/reversión por Telegram.
+1. Iniciar **Fase 5**: build multi-arquitectura `linux/arm64` (`monitor-redes.tar`) y despliegue en el RB5009 + Cloudflare Tunnel.

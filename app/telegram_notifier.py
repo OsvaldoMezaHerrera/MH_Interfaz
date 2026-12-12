@@ -150,3 +150,31 @@ def enviar_documento_telegram(
             _redact_token(str(exc), bot_token),
         )
         return False
+
+
+def telegram_api_call(bot_token: str, method: str, params: dict, timeout: int = 15) -> dict | None:
+    """Llamada genérica a la API de Bot de Telegram. Devuelve el JSON o None; nunca lanza."""
+    token = (bot_token or "").strip()
+    if not token or any(p in token for p in _PLACEHOLDER_TOKENS):
+        return None
+    try:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{token}/{method}", json=params, timeout=timeout
+        )
+        if resp.status_code != 200:
+            logger.error(
+                "Telegram %s devolvió HTTP %s | body=%s",
+                method,
+                resp.status_code,
+                _redact_token(resp.text[:200], token),
+            )
+            return None
+        return resp.json()
+    except Exception as exc:
+        logger.error(
+            "Fallo de red en Telegram %s | error_type=%s detail=%s",
+            method,
+            exc.__class__.__name__,
+            _redact_token(str(exc), token),
+        )
+        return None
